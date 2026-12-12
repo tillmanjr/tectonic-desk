@@ -7,4 +7,4 @@ if [ ! -f "$TOOL" ]; then
   echo "pre-push: ai-rules tooling not found at $AI_RULES (set AI_RULES). CI parity NOT checked." >&2
   exit 0
 fi
-exec node "$TOOL"
+exec node "$TOOL" --hook
