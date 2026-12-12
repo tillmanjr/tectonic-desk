@@ -1,0 +1,69 @@
+---
+kind: log
+---
+
+# Decision log
+
+This log is append-only. Never edit or remove an entry. Supersede it with a new one instead.
+
+Entries D-001 to D-012 were recorded retroactively on 2026-12-11 from project memory.
+
+## D-001 · 2026-10-17 · Century backfill runs newest to oldest, with a window ledger
+
+The earthquake catalogue back to 1900 loads newest first. Frozen spans are tracked in a `catalog_windows` ledger (30-day settle period) rather than by partitioning.
+
+## D-002 · 2026-10-23 · The volcano weekly report comes from a mirror
+
+volcano.si.edu refuses every non-browser client and every datacenter address. The report is mirrored to the `feeds` branch by `pnpm feeds:mirror` from the dev PC. The server tries the feed first, then `WEEKLY_REPORT_MIRROR_URL`.
+
+## D-003 · 2026-10-22 · UI features start from a mockup
+
+The user approves a visual mockup before UI work is built. This is now a global rule.
+
+## D-004 · 2026-10-24 · Field overlays come from GMT data grids, not pictures
+
+Rasters are pre-rendered from GMT `earth_faa_06m` / `earth_mag4km_06m` and USGS DDS-9 GXF. The GMT 02m tiles are JPEG 2000, and the USGS SDD GeoTIFFs are RGB pictures, not data.
+
+## D-005 · 2026-10-25 · Aurora retention 72 h; hemispheric power keyed by forecast time
+
+72 h rather than 24 h, to cover solar-wind transit. The table's observation column is the run time, which caused a bug when used live.
+
+## D-006 · 2026-10-24 · Credit every external data source in both the footer and the README
+
+## D-007 · 2026-10-24 · Pin and Probe parked
+
+Parked until the user brings a use case.
+
+## D-008 · 2026-11-22 · ShakeMap only (option 1)
+
+A modelled intensity-prediction fallback is to be offered later as an option.
+
+## D-009 · 2026-11-24 · No long PR stacks
+
+A 36-branch stack collapsed under squash merges. It was replaced by one PR (#118), merged with a merge commit. Prefer one PR per sizeable feature. This is now a global rule.
+
+## D-010 · 2026-11-24 · Deep dives have their own Help section; the Field manual page plus ◆ marks for browsing
+
+Quick tours stay in the "?" menu. The browsing UI was chosen from five mockups (B plus D).
+
+## D-011 · 2026-11-28 · Field overlays only at 150°E
+
+Global map centring is free, but field rasters draw only at the 150°E detent. WASM was judged no help.
+
+## D-012 · 2026-11-14 · pnpm overrides for undici, fast-uri, glob and minimatch
+
+These patch advisories whose upstream parents hadn't moved. Drop them when they do.
+
+## D-013 · 2026-12-11 · Adopt ai-rules tooling
+
+`.ai-rules.json` sets up three things:
+
+- **redfirst:** `apps/*/src`, `packages/*/src` and `scripts` need a failing test first.
+- **doccheck.**
+- **pre-push:** the exact CI sequence (lint, format:check, typecheck, test:coverage, build), which blocks on failure. This closes the gap that broke deploys three times when the local checks didn't match CI.
+
+The baseline passed on 4 of 5 runs. The one failure collected only 121 of 125 web test files, right after a branch switch (suspected Syncthing race; see `docs/testing.md`).
+
+## D-014 · 2026-12-11 · Research reports brought onto main
+
+Merged specs cited three research reports that existed only on the unmerged branches `research/earthquake-history` and `research/data-sources` (found by doccheck D3). The three files were copied onto main as they are, with prettier formatting only. The two research branches can now be deleted. The old `docs/superpowers/plans` are out of doccheck's scope: they are one-off scripts that have already run, not append-only logs.

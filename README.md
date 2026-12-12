@@ -428,3 +428,13 @@ step when a source is added.
 | Sun images                      | NASA Solar Dynamics Observatory latest frames (AIA 193, 304, 171; HMI intensitygram and magnetogram), sdo.gsfc.nasa.gov                                       | Not copyrighted; credit "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams" |
 | Coronagraphs                    | SOHO LASCO C2 and C3 realtime frames, soho.nascom.nasa.gov                                                                                                    | Credit "SOHO (ESA & NASA)"                                                             |
 | Aurora oval                     | NOAA SWPC OVATION Prime (2013) aurora probability grid and hemispheric power (services.swpc.noaa.gov)                                                         | US public domain; show the observation and forecast times                              |
+
+## Development workflow
+
+This repo uses the ai-rules tooling (`.ai-rules.json`). Activate the git hooks once per clone:
+
+```
+git config core.hooksPath .githooks
+```
+
+Pre-push runs the same checks as CI (`pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test:coverage`, `pnpm build`) and blocks on failure. Status: `docs/STATUS.md`; decisions: `docs/decisions.md`; operations: `docs/operations.md`; testing notes: `docs/testing.md`.
