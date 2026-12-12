@@ -67,3 +67,17 @@ The baseline passed on 4 of 5 runs. The one failure collected only 121 of 125 we
 ## D-014 · 2026-12-11 · Research reports brought onto main
 
 Merged specs cited three research reports that existed only on the unmerged branches `research/earthquake-history` and `research/data-sources` (found by doccheck D3). The three files were copied onto main as they are, with prettier formatting only. The two research branches can now be deleted. The old `docs/superpowers/plans` are out of doccheck's scope: they are one-off scripts that have already run, not append-only logs.
+
+## D-015 · 2026-12-12 · CLAUDE.md split into rules plus area specs
+
+The 34 KB CLAUDE.md became about 2 KB of rules with links. Its descriptions moved word for word into seven area specs under `docs/areas/`, and its production notes moved to `docs/operations.md`. A doc review found no meaning lost.
+
+Rules that are new to CLAUDE.md, with their sources:
+
+- **The iPad is the primary device.** From the 2026-11-22 hints work, kept in project memory.
+- **Small corner controls rather than a crowded map toolbar.** The user's stated preference, kept in project memory.
+- **Prettier checks `docs/`.** On 2026-11-22 a design note failed prettier after merge and broke the deploy.
+- **Byte-exact fixtures.** See `docs/testing.md`.
+- **Credit every source.** See D-006.
+
+The same review fixed stale statements in the README and STATUS: the space window's limit, coverage scope, the project description, and what "Pin and Probe" means.
