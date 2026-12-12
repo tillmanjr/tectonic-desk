@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { ago, fmtClock, fmtInt, fmtStamp } from "../lib/format.js";
-import { CLOCK, STATUS, useInjected, ZONE } from "../lib/keys.js";
+import { isMyRegionId } from "@tectonic/shared";
+import { CATALOG, CLOCK, STATUS, useInjected, ZONE } from "../lib/keys.js";
 
 const STALE_MS = 30 * 60_000;
 const poll = useInjected(STATUS);
@@ -29,6 +30,13 @@ const state = computed<{ cls: string; text: string }>(() => {
   };
 });
 
+const { region } = useInjected(CATALOG);
+/** The reader's own regions live in this browser only; say so wherever one is open. */
+const mine = computed(() => {
+  const r = region.value;
+  return r !== null && isMyRegionId(r.id) ? `${r.name} · saved on this device only` : "";
+});
+
 const totals = computed(() => {
   const s = poll.status.value;
   if (s === null) return "";
@@ -41,5 +49,6 @@ const totals = computed(() => {
   <div class="status" :class="state.cls" aria-live="polite" data-tour="status">
     <span>{{ state.text }}</span>
     <span v-if="totals !== ''">{{ totals }}</span>
+    <span v-if="mine !== ''" class="mine">{{ mine }}</span>
   </div>
 </template>

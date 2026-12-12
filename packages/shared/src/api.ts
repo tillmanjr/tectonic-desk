@@ -5,6 +5,7 @@ import type {
   StoredVolcanoReport,
   StoredVolcanoStatus,
 } from "./index.js";
+import type { MyRegionId } from "./my-region.js";
 import type { AuroraFrameMeta, SpaceAlert, SpaceFlare, SpaceScales, SpaceSeries } from "./space.js";
 import type { ShakeMap } from "./shakemap.js";
 import type { GeneratedMovie, SunFrameMeta } from "./sun.js";
@@ -108,7 +109,8 @@ export interface ApiEventList {
   query: ApiEventQuery;
 }
 
-export type RegionId = "global" | "wc";
+/** The presets, or a reader-defined region (stored in the browser, never served). */
+export type RegionId = "global" | "wc" | MyRegionId;
 
 export interface ApiRegion {
   id: RegionId;

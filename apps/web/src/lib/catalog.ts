@@ -61,6 +61,10 @@ export interface WindowStats {
 
 export interface Catalog {
   regions: ShallowRef<ApiRegion[]>;
+  /** The reader's own regions (from `my-regions.ts`), selectable like the presets. */
+  mine: Readonly<ShallowRef<ApiRegion[]>>;
+  /** Replaces the reader's regions; reloads the active one when its query changed. */
+  setMine(list: ApiRegion[]): void;
   region: ComputedRef<ApiRegion | null>;
   /** The preset window: feeds the summary tiles and the major-event cards. */
   events: ShallowRef<ApiEvent[]>;
@@ -119,7 +123,10 @@ export function createCatalog(api: ApiClient, now: () => Date): Catalog {
   const loading = computed(() => liveLoading.value || rangeLoading.value);
   const error = ref<string | null>(null);
   const selectedId = ref<string | null>(null);
-  const region = computed(() => regions.value.find((r) => r.id === regionId.value) ?? null);
+  const mine = shallowRef<ApiRegion[]>([]);
+  const findRegion = (id: string | null): ApiRegion | undefined =>
+    regions.value.find((r) => r.id === id) ?? mine.value.find((r) => r.id === id);
+  const region = computed(() => findRegion(regionId.value) ?? null);
   const filter = ref<EventFilter>(EMPTY_FILTER);
   const range = ref<Range | null>(null);
   const hideMarkers = ref(false);
@@ -212,6 +219,15 @@ export function createCatalog(api: ApiClient, now: () => Date): Catalog {
 
   return {
     regions,
+    mine,
+    setMine(list) {
+      const before = region.value;
+      mine.value = list;
+      const after = region.value;
+      if (before === null || after === null) return;
+      const queryOf = (r: ApiRegion) => JSON.stringify([r.bbox, r.minMag, r.days]);
+      if (queryOf(before) !== queryOf(after)) void loadAll(after);
+    },
     region,
     events,
     truncated,
@@ -258,7 +274,7 @@ export function createCatalog(api: ApiClient, now: () => Date): Catalog {
       }
     },
     async setRegion(id) {
-      const r = regions.value.find((x) => x.id === id);
+      const r = findRegion(id);
       if (r === undefined) return false;
       if (regionId.value === id) return true;
       regionId.value = id;
