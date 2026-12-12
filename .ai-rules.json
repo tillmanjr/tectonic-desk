@@ -6,6 +6,8 @@
   "doccheck": {
     "docs": [
       "docs/*.md",
+      "docs/areas/*.md",
+      "CLAUDE.md",
       "docs/research/**/*.md",
       "docs/superpowers/specs/**/*.md",
       "README.md",
