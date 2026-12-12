@@ -450,4 +450,4 @@ This repo uses the ai-rules tooling (`.ai-rules.json`). Activate the git hooks o
 git config core.hooksPath .githooks
 ```
 
-Pre-push runs the same checks as CI (`pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test:coverage`, `pnpm build`) and blocks on failure. Status: `docs/STATUS.md`; decisions: `docs/decisions.md`; operations: `docs/operations.md`; testing notes: `docs/testing.md`.
+Pre-push runs the same checks as CI (`pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test:coverage`, `pnpm build`) and blocks on failure. The full run takes over a minute, long enough for GitHub to drop the waiting push connection, so run the checks first and then push: a pass on a clean tree is recorded, and pushing that commit does not rerun them (`node <ai-rules>/tools/prepush/prepush.ts && git push`). Status: `docs/STATUS.md`; decisions: `docs/decisions.md`; operations: `docs/operations.md`; testing notes: `docs/testing.md`.
