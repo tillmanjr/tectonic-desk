@@ -1,0 +1,19 @@
+{
+  "redfirst": {
+    "source": ["apps/*/src/**", "packages/*/src/**", "scripts/**"],
+    "test": ["pnpm test", "test:coverage", "vitest"]
+  },
+  "doccheck": {
+    "docs": [
+      "docs/*.md",
+      "docs/research/**/*.md",
+      "docs/superpowers/specs/**/*.md",
+      "README.md",
+      "apps/*/README.md"
+    ],
+    "logs": ["docs/decisions.md", "docs/overrides.md"]
+  },
+  "prepush": {
+    "ci": ["pnpm lint", "pnpm format:check", "pnpm typecheck", "pnpm test:coverage", "pnpm build"]
+  }
+}
