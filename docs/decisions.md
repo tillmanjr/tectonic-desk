@@ -81,3 +81,16 @@ Rules that are new to CLAUDE.md, with their sources:
 - **Credit every source.** See D-006.
 
 The same review fixed stale statements in the README and STATUS: the space window's limit, coverage scope, the project description, and what "Pin and Probe" means.
+
+## D-016 · 2026-12-12 · Host port block 4710–4713
+
+The defaults (Vite 5173, API 3000, Postgres 5433, local prod stack 8080) broke the global Ports rule and collided with other projects. Nothing was listening in the 4710s, and no project in the code folder uses them.
+
+| Port | Use                                                              |
+| ---- | ---------------------------------------------------------------- |
+| 4710 | Vite (`strictPort`, so a clash fails loudly instead of drifting) |
+| 4711 | API (also the `PORT` default)                                    |
+| 4712 | Postgres on the host                                             |
+| 4713 | the local `prod` profile stack                                   |
+
+Container-internal ports stay as they are, so production is unchanged. Each existing local `.env` and the running Postgres container need a one-time update.

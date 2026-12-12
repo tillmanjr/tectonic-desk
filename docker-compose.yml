@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: tectonic
       POSTGRES_DB: tectonic
     ports:
-      - "5433:5432"
+      - "4712:5432"
     volumes:
       - tectonic-pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -40,7 +40,7 @@ services:
     profiles: [prod]
     restart: unless-stopped
     ports:
-      - "8080:80"
+      - "4713:80"
     depends_on:
       - server
 

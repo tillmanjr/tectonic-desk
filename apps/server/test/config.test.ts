@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { ConfigError, loadConfig } from "../src/config.js";
 
-const valid = { DATABASE_URL: "postgres://u:p@localhost:5433/db" };
+const valid = { DATABASE_URL: "postgres://u:p@localhost:4712/db" };
 
 describe("loadConfig", () => {
   it("applies defaults", () => {
     const c = loadConfig(valid);
     expect(c).toEqual({
       DATABASE_URL: valid.DATABASE_URL,
-      PORT: 3000,
+      PORT: 4711,
       HOST: "127.0.0.1",
       LOG_LEVEL: "info",
       NODE_ENV: "development",

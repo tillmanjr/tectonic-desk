@@ -20,12 +20,25 @@ Node 24, pnpm 10, Docker Desktop.
 
 ```bash
 pnpm install
-cp .env.example .env              # Postgres is exposed on host port 5433
+cp .env.example .env              # Postgres is exposed on host port 4712
 pnpm db:up
 pnpm db:migrate
 pnpm ingest backfill --days 90    # optional: load recent history (several minutes)
-pnpm dev                          # web on http://localhost:5173, API on http://127.0.0.1:3000
+pnpm dev                          # web on http://localhost:4710, API on http://127.0.0.1:4711
 ```
+
+### Ports
+
+The project uses the host block 4710–4713, so it can run beside other projects on the dev machine:
+
+| Port | Use                                                      |
+| ---- | -------------------------------------------------------- |
+| 4710 | Vite dev server (`strictPort`: fails rather than moving) |
+| 4711 | API (`PORT`)                                             |
+| 4712 | Postgres container on the host                           |
+| 4713 | the local `prod` profile stack (nginx)                   |
+
+Inside containers the usual ports stay (Postgres 5432, server 3000, nginx 80).
 
 ## Ingest
 
@@ -113,7 +126,7 @@ Types for every response are in `packages/shared/src/api.ts`.
 ## Front end
 
 `apps/web` is the Vue 3 + Vite port of the prototype. `pnpm dev` runs the server and Vite together;
-the page is at http://localhost:5173 and `/api` is proxied to port 3000.
+the page is at http://localhost:4710 and `/api` is proxied to port 4711.
 
 - `/` lands on Active Earth; `/earthquakes` is the Global earthquake view and `/earthquakes/wc` the
   West Coast one (older `/wc` links redirect there); `?event=<id>` opens the detail panel, so links
@@ -296,7 +309,7 @@ each status poll.
 ### Locally
 
 `docker compose --profile prod up --build -d` builds and runs Postgres, the API (with ingest) and
-nginx serving the built front end on http://localhost:8080 (`/api` is proxied). The server runs
+nginx serving the built front end on http://localhost:4713 (`/api` is proxied). The server runs
 migrations on start. `docker compose --profile prod down` stops everything; the data volume is kept.
 
 ### Production: tectonicdesk.org on a DigitalOcean droplet
@@ -390,7 +403,7 @@ trusts Cloudflare's ranges, nginx takes the client from `X-Forwarded-For`, and t
 
 | Script                                         | What it does                                                                                                                                                                       |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                                     | server and web together (Vite on 5173, API on 3000)                                                                                                                                |
+| `pnpm dev`                                     | server and web together (Vite on 4710, API on 4711)                                                                                                                                |
 | `pnpm dev:server` / `dev:web`                  | one of them                                                                                                                                                                        |
 | `pnpm test`                                    | all tests; integration tests need Docker (Testcontainers)                                                                                                                          |
 | `pnpm test:coverage`                           | tests with 100% thresholds on server, shared and web                                                                                                                               |
