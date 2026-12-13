@@ -93,7 +93,11 @@ export const ORIENTATION: Tour = {
     {
       id: "regions",
       title: "Regions",
-      body: "Global, or the West Coast at a lower magnitude floor with the USGS Quaternary faults; ＋ defines a region of your own, saved in this browser. The region, the selection and the filters live in the address, so a copied link reopens this exact view.",
+      body: "Global, or the West Coast at a lower magnitude floor with the USGS Quaternary faults. The region, the selection and the filters live in the address, so a copied link reopens this exact view.",
+      extra: (s) =>
+        s.labs.customRegions
+          ? "＋ defines a region of your own, saved in this browser (Settings → Labs)."
+          : null,
       targets: ["regions"],
     },
     {

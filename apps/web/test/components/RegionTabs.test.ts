@@ -4,6 +4,11 @@ import { toApiRegion } from "../../src/lib/my-regions.js";
 import { makeContext, mountWith } from "../support/mount.js";
 import { myRegion } from "../support/my-regions.js";
 
+/** Custom regions are a Labs feature; these tests need it on. */
+function labsOn(ctx: Awaited<ReturnType<typeof makeContext>>): void {
+  ctx.settings.set({ ...ctx.settings.current.value, labs: { customRegions: true } });
+}
+
 describe("RegionTabs", () => {
   it("lists presets, marks the active one and emits picks", async () => {
     const ctx = await makeContext({ regionId: "wc" });
@@ -21,6 +26,7 @@ describe("RegionTabs", () => {
 
   it("emits create and edit, labels volcano regions, and has no menu with nothing to put in it", async () => {
     const ctx = await makeContext();
+    labsOn(ctx);
     const r = ctx.myRegions.save(myRegion({ name: "Arc", content: "volcanoes" }));
     ctx.catalog.setMine([toApiRegion(r)]);
     await ctx.catalog.setRegion(r.id);
@@ -38,6 +44,7 @@ describe("RegionTabs", () => {
 
   it("opens and closes the menu, unpins, and counts regions this page hides", async () => {
     const ctx = await makeContext();
+    labsOn(ctx);
     const [a, , c] = ["A", "B", "C"].map((name) => ctx.myRegions.save(myRegion({ name })));
     ctx.myRegions.save(myRegion({ name: "V", content: "volcanoes" }));
     ctx.myRegions.pin(a?.id ?? "");
@@ -70,6 +77,7 @@ describe("RegionTabs", () => {
 
   it("drops tabs for ids the store no longer has", async () => {
     const ctx = await makeContext();
+    labsOn(ctx);
     const a = ctx.myRegions.save(myRegion({ name: "A" }));
     ctx.myRegions.pin(a.id);
     const w = mountWith(RegionTabs, ctx, { page: "earthquakes" });

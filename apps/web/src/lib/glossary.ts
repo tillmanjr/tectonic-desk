@@ -768,7 +768,7 @@ export const GLOSSARY = {
     area: "desk",
     short:
       "A region you define: a box, what it shows, a magnitude floor and window, and optionally chosen faults or volcanoes.",
-    long: "Made with ＋ beside the region tabs, by dragging a box on the map or typing its edges; a box may cross 180°. It opens the map, table and charts on its own window, and is saved in this browser only: export it to use it on another device.",
+    long: "A Labs feature, turned on in Settings → Labs. Made with ＋ beside the region tabs, by dragging a box on the map or typing its edges; a box may cross 180°. It opens the map, table and charts on its own window, and is saved in this browser only: export it to use it on another device.",
     see: ["near-fault", "window"],
     dive: "refine-my-regions",
   },

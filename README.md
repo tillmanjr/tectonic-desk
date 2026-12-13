@@ -168,7 +168,8 @@ the page is at http://localhost:4710 and `/api` is proxied to port 4711.
   bars, one map with the volcano triangles under the earthquake markers and both legends, then the
   earthquake table and charts followed by the volcano table and charts. One selection is open at a
   time: picking a quake closes the volcano panel and vice versa.
-- **Your own regions.** `＋` beside the region tabs defines a region: a box (drawn on the map or
+- **Your own regions** (a Labs feature: Settings → Labs → Custom regions, off by default).
+  `＋` beside the region tabs defines a region: a box (drawn on the map or
   typed, and it may cross 180°), what it shows (everything, earthquakes or volcanoes), a magnitude
   floor and a window it opens on, and optionally the West Coast Quaternary fault sections whose
   nearby earthquakes it keeps (epicentre to surface trace; dip ignored) or chosen volcanoes. Saved

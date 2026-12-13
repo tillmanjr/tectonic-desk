@@ -209,6 +209,23 @@ header {
   align-items: center;
   gap: 8px;
 }
+/* The page picker comes right after the title, against Help; the region tabs wrap to their own
+   line, kept to the right. With room for all (`oneline`), the tabs sit before the page picker. */
+header > .pagesgrp {
+  order: 1;
+  margin-left: auto;
+}
+header > .regionsgrp {
+  order: 2;
+  margin-left: auto;
+}
+header.oneline > .regionsgrp {
+  order: 1;
+}
+header.oneline > .pagesgrp {
+  order: 2;
+  margin-left: 0;
+}
 h1 {
   margin: 0;
   font-size: 28px;
@@ -1805,6 +1822,40 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+/* Labs: a row that folds open to its experimental toggles, set off by a rule above it. */
+.settings-menu .labs {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.settings-menu .labs-head {
+  display: flex;
+  width: 100%;
+  min-height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 0 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.settings-menu .labs-body {
+  display: grid;
+  gap: 6px;
+  padding: 4px 0 2px 12px;
+}
+.settings-menu .labs .hint {
+  margin: 0;
+  font: 12px var(--f-ui);
+  color: var(--muted);
+}
+@media (hover: hover) {
+  .settings-menu .labs-head:hover {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+    color: var(--ink);
+  }
 }
 .settings-menu .slabel {
   font: 600 13px var(--f-ui);

@@ -11,7 +11,7 @@ import { createClock } from "../../src/lib/clock.js";
 import { API, CLOCK, MARKS, MY_REGIONS, SETTINGS, THEME } from "../../src/lib/keys.js";
 import { createMarks } from "../../src/lib/marks.js";
 import { createMyRegions, type MyRegionsStore } from "../../src/lib/my-regions.js";
-import { createSettings } from "../../src/lib/settings.js";
+import { createSettings, type SettingsStore } from "../../src/lib/settings.js";
 import { createAppRouter } from "../../src/router.js";
 import { resetCoverageCache } from "../../src/lib/coverage.js";
 import { resetFaultCache } from "../../src/lib/faults.js";
@@ -28,12 +28,21 @@ interface Mounted {
   router: Router;
   api: ApiClient;
   store: MyRegionsStore;
+  settings: SettingsStore;
+}
+
+/** Settings with Labs → Custom regions on, as every scenario but the Labs ones assumes. */
+function labsOn(): SettingsStore {
+  const s = createSettings(null);
+  s.set({ ...s.current.value, labs: { customRegions: true } });
+  return s;
 }
 
 async function mountApp(
   path: string,
   store: MyRegionsStore,
   api: ApiClient = fakeApi(),
+  settings: SettingsStore = labsOn(),
 ): Promise<Mounted> {
   stubWorld();
   stubCanvas();
@@ -48,14 +57,14 @@ async function mountApp(
         createClock(1e9, () => NOW),
       );
       provide(THEME, fakeTheme());
-      provide(SETTINGS, createSettings(null));
+      provide(SETTINGS, settings);
       provide(MY_REGIONS, store);
       return () => h(RouterView);
     },
   });
   const wrapper = mount(Root, { global: { plugins: [router] }, attachTo: document.body });
   await flushPromises();
-  return { wrapper, router, api, store };
+  return { wrapper, router, api, store, settings };
 }
 
 const tabNames = (w: VueWrapper): string[] =>
@@ -80,6 +89,63 @@ const bayApi = (): ApiClient =>
         ]),
       ),
   });
+
+describe("custom regions behind Settings → Labs", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+  });
+
+  it("L1 is off by default: no ＋, no reader's tabs, no More; Labs expands to the toggle", async () => {
+    const store = createMyRegions(null);
+    store.save(myRegion({ name: "Arc" }));
+    const { wrapper } = await mountApp("/earthquakes", store, fakeApi(), createSettings(null));
+    expect(wrapper.find(".newregion").exists()).toBe(false);
+    expect(wrapper.find(".tabs .mine").exists()).toBe(false);
+    expect(wrapper.find(".tabs .more").exists()).toBe(false);
+    await wrapper.find(".settings-btn").trigger("click");
+    const labs = wrapper.find(".settings-menu .labs");
+    expect(labs.find(".labs-head").attributes("aria-expanded")).toBe("false");
+    expect(labs.find(".lab-custom-regions").exists()).toBe(false);
+    await labs.find(".labs-head").trigger("click");
+    expect(wrapper.find(".labs-head").attributes("aria-expanded")).toBe("true");
+    expect(wrapper.find(".lab-custom-regions").text()).toBe("Off");
+    expect(wrapper.find(".labs .hint").text()).toContain("may change or go away");
+  });
+
+  it("L2 turning it on shows ＋ and the reader's tabs at once, and is kept", async () => {
+    const store = createMyRegions(null);
+    store.save(myRegion({ name: "Arc" }));
+    const settings = createSettings(null);
+    const { wrapper } = await mountApp("/earthquakes", store, fakeApi(), settings);
+    await wrapper.find(".settings-btn").trigger("click");
+    await wrapper.find(".labs-head").trigger("click");
+    await wrapper.find(".lab-custom-regions").trigger("click");
+    expect(settings.current.value.labs.customRegions).toBe(true);
+    expect(wrapper.find(".lab-custom-regions").text()).toBe("On");
+    expect(wrapper.find(".newregion").exists()).toBe(true);
+    expect(tabNames(wrapper)).toContain("Arc");
+  });
+
+  it("L3 off: a link to a saved region opens Global with a note; turned off on one, it leaves too", async () => {
+    const store = createMyRegions(null);
+    const r = store.save(myRegion({ name: "Arc" }));
+    const off = await mountApp(`/earthquakes/${r.id}`, store, fakeApi(), createSettings(null));
+    expect(off.router.currentRoute.value.path).toBe("/earthquakes");
+    expect(off.wrapper.find(".notice").text()).toBe("Custom regions are off (Settings → Labs).");
+    expect(store.list.value).toHaveLength(1);
+    off.wrapper.unmount();
+    const on = await mountApp(`/earthquakes/${r.id}`, store);
+    expect(on.router.currentRoute.value.path).toBe(`/earthquakes/${r.id}`);
+    await on.wrapper.find(".tabs .edit").trigger("click");
+    expect(on.wrapper.find(".regionform").exists()).toBe(true);
+    on.settings.set({ ...on.settings.current.value, labs: { customRegions: false } });
+    await flushPromises();
+    expect(on.router.currentRoute.value.path).toBe("/earthquakes");
+    expect(on.wrapper.find(".regionform").exists()).toBe(false);
+  });
+});
 
 describe("custom regions (slice C: faults and volcanoes)", () => {
   afterEach(() => {

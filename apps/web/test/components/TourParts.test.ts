@@ -29,7 +29,13 @@ const TOURS: Tour[] = [
     pageFor: () => "active",
     steps: [
       { id: "a", title: "Alpha", body: "First.", targets: ["t1"], tryIt: "Do it." },
-      { id: "b", title: "Beta", body: "Second.", targets: ["t2"] },
+      {
+        id: "b",
+        title: "Beta",
+        body: "Second.",
+        targets: ["t2"],
+        extra: (s) => (s.labs.customRegions ? "With Labs." : null),
+      },
       { id: "c", title: "Gamma", body: "Third.", targets: [] },
     ],
   },
@@ -59,6 +65,7 @@ const TOURS: Tour[] = [
 ];
 
 function setup() {
+  const settings = createSettings(null);
   const { stage } = fakeStage("active");
   const progress = createTourProgress(null, () => NOW);
   const tour = createTour(TOURS, progress, stage, { mapWaitMs: 10 });
@@ -67,6 +74,7 @@ function setup() {
       defineComponent({
         setup() {
           provide(TOUR, tour);
+          provide(SETTINGS, settings);
           return () => h(c, props);
         },
       }),
@@ -74,7 +82,7 @@ function setup() {
     );
   const mountOffer = (props: { eligible: boolean; location: string }) =>
     mount(TourOffer, { props, global: { provide: { [TOUR]: tour } }, attachTo: document.body });
-  return { tour, progress, stage, mountIt, mountOffer };
+  return { tour, progress, stage, mountIt, mountOffer, settings };
 }
 
 /** A target element with a fixed box. */
@@ -102,6 +110,21 @@ describe("TourCard", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  });
+
+  it("adds a step's extra line when the reader's settings call for it", async () => {
+    const { tour, mountIt, settings } = setup();
+    const w = mountIt(TourCard);
+    target("t2", 900, 10, 40);
+    await tour.start("orientation", 1);
+    await nextTick();
+    await nextTick();
+    expect(w.find("#tour-body").text()).toBe("Second.");
+    expect(w.find(".tourextra").exists()).toBe(false);
+    settings.set({ ...settings.current.value, labs: { customRegions: true } });
+    await nextTick();
+    expect(w.find(".tourextra").text()).toBe("With Labs.");
+    w.unmount();
   });
 
   it("renders nothing until a tour runs, then the step with its place in the tour", async () => {

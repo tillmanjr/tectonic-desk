@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from "vue";
-import { useInjected } from "../lib/keys.js";
-import { groupOf, TOUR, tourTitle } from "../lib/tour.js";
+import { SETTINGS, useInjected } from "../lib/keys.js";
+import { groupOf, TOUR, tourTitle, type TourStep } from "../lib/tour.js";
 import {
   dockOf,
   inView,
@@ -24,6 +24,10 @@ const MISS_AFTER = 3;
 
 const tour = useInjected(TOUR);
 const active = tour.active;
+const settings = useInjected(SETTINGS);
+/** The step's line for the reader's settings (a Labs feature they have on), or null. */
+const extraOf = (step: TourStep): string | null =>
+  step.extra === undefined ? null : step.extra(settings.current.value);
 const box = ref<Box | null>(null);
 const misses = ref(0);
 const next = ref<HTMLButtonElement | null>(null);
@@ -171,6 +175,7 @@ onUnmounted(stop);
       </header>
       <h2 id="tour-title" aria-live="polite">{{ active.step.title }}</h2>
       <p id="tour-body">{{ active.step.body }}</p>
+      <p v-if="extraOf(active.step) !== null" class="tourextra">{{ extraOf(active.step) }}</p>
       <p v-if="active.step.tryIt !== undefined" class="tourtry">
         <b>Try it.</b> {{ active.step.tryIt }}
       </p>

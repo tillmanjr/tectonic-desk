@@ -10,6 +10,8 @@ optionally a chosen set of faults or volcanoes.
 
 ## Decisions
 
+- **Labs**: behind Settings → Labs → Custom regions, off by default; while off, saved regions
+  are kept but hidden, and a link to one opens Global with a notice (D-018).
 - **Definition**: name (Unicode, may repeat), bounds W/S/E/N, content (everything, earthquakes or
   volcanoes), magnitude floor and window (default M2.5+ · 30 d; the live feed is M2.5+ worldwide).
   Ids are stable and prefixed `my-`, so they never collide with a preset or a future server region.

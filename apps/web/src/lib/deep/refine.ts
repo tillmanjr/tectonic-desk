@@ -240,7 +240,7 @@ export const REFINE_MY_REGIONS: Tour = {
     {
       id: "intro",
       title: "Your own regions",
-      body: "Beside Global and West Coast US, ＋ defines a region of your own: a box, what it shows (everything, earthquakes or volcanoes), a magnitude floor and a window. It is saved in this browser only; Export and Import, in its form and under More, carry it to another device.",
+      body: "Custom regions are a Labs feature: turn them on in Settings → Labs. Then, beside Global and West Coast US, ＋ defines a region of your own: a box, what it shows (everything, earthquakes or volcanoes), a magnitude floor and a window. It is saved in this browser only; Export and Import, in its form and under More, carry it to another device.",
       targets: ["regions"],
     },
     {

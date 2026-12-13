@@ -78,6 +78,8 @@ import {
 import { isMyRegionId, type MyRegion, type MyRegionDraft } from "@tectonic/shared";
 import { createNotice } from "../lib/notice.js";
 import { createRegionDraft } from "../lib/region-draft.js";
+import { mustRef } from "../lib/dom.js";
+import { watchOneLine } from "../lib/header-fit.js";
 import { faultLabel, loadFaultFeatures } from "../lib/faults.js";
 import { nearFaults } from "../lib/near-faults.js";
 import { centreQuery, parseCentre } from "../lib/centre.js";
@@ -230,9 +232,12 @@ const routeSpaceKey = computed(() => JSON.stringify(spaceRangeQuery(routeSpaceRa
 
 /** The page as region tabs see it; Space has no region, so its hidden tabs list everything. */
 const regionPage = computed<RegionPage>(() => (page.value === "space" ? "active" : page.value));
+/** Settings → Labs → Custom regions; off by default. */
+const customRegionsOn = computed(() => settings.current.value.labs.customRegions);
 /** Why a custom region in the route can't open on this page, or null when it can. */
 function refusal(id: string): string | null {
   if (!isMyRegionId(id)) return null;
+  if (!customRegionsOn.value) return "Custom regions are off (Settings → Labs).";
   const r = myRegions.find(id);
   if (r === undefined) {
     return "That region is saved on another device. Import it here to use it.";
@@ -451,7 +456,7 @@ function retry(): void {
   else void catalog.refetch();
 }
 
-watch([routeRegion, page], ([id]) => {
+watch([routeRegion, page, customRegionsOn], ([id]) => {
   void applyRegion(id);
 });
 watch(
@@ -496,6 +501,10 @@ watch([region, myRegions.list], () => void applyMyScope(), { immediate: true });
 
 /** The region form's starting point while it is open: a new draft, or a copy of one being edited. */
 const editingRegion = ref<MyRegion | MyRegionDraft | null>(null);
+// Turning Custom regions off closes the region form along with the tabs.
+watch(customRegionsOn, (on) => {
+  if (!on) editingRegion.value = null;
+});
 function createRegion(): void {
   editingRegion.value = newDraft(region.value?.bbox ?? null, routeCentre.value);
 }
@@ -546,7 +555,28 @@ watch(routeSpaceKey, () => {
 watch(theme.resolved, () => {
   clearBeachballCache();
 });
+const headerEl = ref<HTMLElement | null>(null);
+const titleEl = ref<HTMLElement | null>(null);
+const pagesEl = ref<HTMLElement | null>(null);
+const regionsEl = ref<HTMLElement | null>(null);
+/** True when the title, region tabs and page picker fit one line beside Help and Settings. */
+const oneline = ref(false);
+/** What to undo on unmount. */
+const cleanups: (() => void)[] = [];
 onMounted(() => {
+  cleanups.push(
+    watchOneLine(
+      mustRef(headerEl, "header"),
+      () => [
+        mustRef(titleEl, "title"),
+        mustRef(regionsEl, "region tabs"),
+        mustRef(pagesEl, "pages"),
+      ],
+      (v) => {
+        oneline.value = v;
+      },
+    ),
+  );
   document.addEventListener(TERM_OPEN_EVENT, openTerm);
   clock.start();
   status.start();
@@ -555,6 +585,7 @@ onMounted(() => {
   void boot();
 });
 onUnmounted(() => {
+  for (const undo of cleanups) undo();
   document.removeEventListener(TERM_OPEN_EVENT, openTerm);
   clock.stop();
   status.stop();
@@ -566,11 +597,13 @@ onUnmounted(() => {
 <template>
   <div class="wrap">
     <div class="topbar">
-      <header>
-        <div class="hdr-left">
+      <!-- Title, page picker and region tabs flow; Help and Settings are pinned top right. The page
+           picker sits beside Help; the tabs go before it when all fits one line, else on their own. -->
+      <header ref="headerEl" :class="{ oneline }">
+        <div ref="titleEl" class="hdr-left">
           <h1>Tectonic Desk<small>Earthquakes · volcanoes · space weather</small></h1>
         </div>
-        <nav class="tools" aria-label="Controls">
+        <nav ref="pagesEl" class="tools pagesgrp" aria-label="Pages">
           <div class="grp">
             <PageSwitch :page="inManual ? null : page" @pick="pickPage" />
             <nav class="pages manualnav" aria-label="Field manual">
@@ -599,6 +632,8 @@ onUnmounted(() => {
               </button>
             </nav>
           </div>
+        </nav>
+        <nav ref="regionsEl" class="tools regionsgrp" aria-label="Regions">
           <div class="grp">
             <!-- The Space page has no region; the tabs stay in the layout, unseen, so the page switch does not shift. -->
             <RegionTabs
@@ -609,10 +644,10 @@ onUnmounted(() => {
               @create="createRegion"
               @edit="editRegion"
             />
-            <HelpMenu />
-            <SettingsMenu :zone="zone" @toggle-zone="toggleZone" />
           </div>
         </nav>
+        <HelpMenu />
+        <SettingsMenu :zone="zone" @toggle-zone="toggleZone" />
       </header>
       <SpaceStatus v-if="page === 'space'" />
       <StatusLine v-else />

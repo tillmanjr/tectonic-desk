@@ -17,6 +17,7 @@ import {
   ORIENTATION,
 } from "../../src/lib/tour-steps.js";
 import { DEEP_DIVES, TOURS } from "../../src/lib/tour-catalog.js";
+import { DEFAULT_SETTINGS } from "../../src/lib/settings.js";
 import type { StepContext, Tour } from "../../src/lib/tour.js";
 import { fakeContext, fakeMap } from "../support/tour.js";
 
@@ -39,7 +40,13 @@ describe("custom regions in the tours (#32)", () => {
     const text = dive?.steps.map((s) => s.body).join(" ") ?? "";
     expect(text).toContain("this browser only");
     expect(text).toContain("ignores dip");
-    expect(ORIENTATION.steps.find((s) => s.id === "regions")?.body).toContain("＋");
+    expect(text).toContain("Settings → Labs");
+    // The orientation tour names ＋ only while the Labs toggle is on.
+    const regions = ORIENTATION.steps.find((s) => s.id === "regions");
+    expect(regions?.body).not.toContain("＋");
+    const off = { ...DEFAULT_SETTINGS, labs: { customRegions: false } };
+    expect(regions?.extra?.(off)).toBeNull();
+    expect(regions?.extra?.({ ...off, labs: { customRegions: true } })).toContain("＋");
   });
 });
 

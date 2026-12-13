@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { showsEarthquakes, type ApiRegion, type MyRegion } from "@tectonic/shared";
 import { computed, onUnmounted, ref } from "vue";
-import { CATALOG, MY_REGIONS, useInjected } from "../lib/keys.js";
+import { CATALOG, MY_REGIONS, SETTINGS, useInjected } from "../lib/keys.js";
 import { vHint } from "../lib/hint.js";
 import { MAX_PINNED, tabLayout, toApiRegion, type RegionPage } from "../lib/my-regions.js";
 import RegionsIO from "./RegionsIO.vue";
@@ -16,20 +16,18 @@ const shortOf = (r: MyRegion): string =>
   showsEarthquakes(r.content) ? windowOf(toApiRegion(r)) : "volcanoes";
 const hintOf = (r: MyRegion): string => `${toApiRegion(r).subtitle} · saved on this device`;
 
+/** Custom regions are a Labs feature: while it is off, none of the reader's regions show here. */
+const settings = useInjected(SETTINGS);
+const labsOn = computed(() => settings.current.value.labs.customRegions);
+const list = computed(() => (labsOn.value ? mine.list.value : []));
 const layout = computed(() =>
-  tabLayout(
-    mine.list.value,
-    mine.pinned.value,
-    mine.recent.value,
-    region.value?.id ?? null,
-    props.page,
-  ),
+  tabLayout(list.value, mine.pinned.value, mine.recent.value, region.value?.id ?? null, props.page),
 );
 const tabs = computed(() => {
   const { inline, temp } = layout.value;
   return temp === null ? inline : [...inline, temp];
 });
-const pinned = computed(() => mine.list.value.filter((r) => mine.pinned.value.includes(r.id)));
+const pinned = computed(() => list.value.filter((r) => mine.pinned.value.includes(r.id)));
 const pinFull = computed(() => mine.pinned.value.length >= MAX_PINNED);
 const hasMenu = computed(
   () => layout.value.more.length > 0 || layout.value.hidden > 0 || pinned.value.length > 0,
@@ -114,6 +112,7 @@ onUnmounted(closeMenu);
       More{{ layout.more.length > 0 ? ` (${String(layout.more.length)})` : "" }} ▾
     </button>
     <button
+      v-if="labsOn"
       v-hint="'Define your own region: a box, what it shows, and which faults or volcanoes'"
       type="button"
       class="newregion"
