@@ -2,6 +2,7 @@ import { computed, ref, shallowRef, type ComputedRef, type InjectionKey, type Re
 import type { Page } from "../router.js";
 import type { MapView } from "./mapview.js";
 import type { Section } from "./section.js";
+import type { Settings } from "./settings.js";
 import { domSwitches, type Switches } from "./tour-target.js";
 
 /**
@@ -49,6 +50,8 @@ export interface TourStep {
   id: string;
   title: string;
   body: string;
+  /** A line after the body that applies only with some settings (a Labs feature on), else null. */
+  extra?: (s: Settings) => string | null;
   /** `data-tour` values; the spotlight is the union of every element carrying one. */
   targets: readonly string[];
   /** Invites the reader to use the highlighted control. */

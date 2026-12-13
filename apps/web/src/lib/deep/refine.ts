@@ -227,3 +227,51 @@ export const REFINE_TABLES: Tour = {
     },
   ],
 };
+
+/** The reader's own regions. Told, not shown: a step never makes or changes one of them. */
+export const REFINE_MY_REGIONS: Tour = {
+  id: "refine-my-regions",
+  title: "Your own regions",
+  blurb:
+    "A box of your choosing with its own floor and window, earthquakes near chosen faults, chosen volcanoes, and pins.",
+  deep: { area: "Refine" },
+  pageFor: () => "earthquakes",
+  steps: [
+    {
+      id: "intro",
+      title: "Your own regions",
+      body: "Custom regions are a Labs feature: turn them on in Settings → Labs. Then, beside Global and West Coast US, ＋ defines a region of your own: a box, what it shows (everything, earthquakes or volcanoes), a magnitude floor and a window. It is saved in this browser only; Export and Import, in its form and under More, carry it to another device.",
+      targets: ["regions"],
+    },
+    {
+      id: "box",
+      title: "The box",
+      body: "While the form is open, a drag on the map draws the box and its corners resize it; the edges can be typed too, west and south negative. A box may cross 180°. Up to 60° on its longest side it is drawn on a conic fitted to it, beyond that in Natural Earth, and the field grids are not drawn for it.",
+      targets: ["regions"],
+    },
+    {
+      id: "window",
+      title: "Floor and window",
+      body: "The map, the table and the charts open on the region's own window and floor, and the refine bar narrows from there as for the presets. An earthquakes-only region has its tab on Earthquakes and Active Earth, a volcanoes-only one on Volcanoes and Active Earth.",
+      targets: ["regions"],
+    },
+    {
+      id: "faults",
+      title: "Near chosen faults",
+      body: "Where the box reaches the West Coast US fault data, it can keep only the earthquakes within a distance of chosen Quaternary fault sections, and draw those traces. The distance is from the epicentre to the mapped surface trace and ignores dip: on a thrust or a low-angle normal fault, deeper events on the fault plane can lie well off the trace and drop out. The summary says how many faults and how far.",
+      targets: ["regions"],
+    },
+    {
+      id: "volcanoes",
+      title: "Chosen volcanoes",
+      body: "It can keep all the Holocene volcanoes in the box or chosen ones. A choice the box no longer covers is kept, marked, and not shown until the box covers it again.",
+      targets: ["regions"],
+    },
+    {
+      id: "tabs",
+      title: "Tabs, pins and More",
+      body: "Two of your regions sit beside the presets: pinned ones first (pin up to two under More), then the most recently used. The rest are under More; one picked from there shows as an extra tab while it is open. ✎ on the open region's tab edits or deletes it.",
+      targets: ["regions"],
+    },
+  ],
+};

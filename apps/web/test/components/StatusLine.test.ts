@@ -3,8 +3,25 @@ import { nextTick } from "vue";
 import StatusLine from "../../src/components/StatusLine.vue";
 import { fakeApi, status } from "../support/api.js";
 import { makeContext, mountWith } from "../support/mount.js";
+import { myRegion } from "../support/my-regions.js";
+import { flushPromises } from "@vue/test-utils";
+import { resetCoverageCache } from "../../src/lib/coverage.js";
+import { toApiRegion } from "../../src/lib/my-regions.js";
 
 describe("StatusLine", () => {
+  it("#25 says nothing of coverage when it cannot be fetched", async () => {
+    resetCoverageCache();
+    const api = fakeApi({ coverage: vi.fn().mockRejectedValue(new Error("down")) });
+    const ctx = await makeContext({ api });
+    const r = ctx.myRegions.save(myRegion({ name: "Arc", days: 36500 }));
+    ctx.catalog.setMine([toApiRegion(r)]);
+    await ctx.catalog.setRegion(r.id);
+    const w = mountWith(StatusLine, ctx);
+    await flushPromises();
+    expect(w.find(".mine").text()).toBe("Arc · saved on this device only");
+    expect(w.find(".coverage").exists()).toBe(false);
+    resetCoverageCache();
+  });
   it("shows a live line with the feed age and catalog totals", async () => {
     const ctx = await makeContext();
     const w = mountWith(StatusLine, ctx);

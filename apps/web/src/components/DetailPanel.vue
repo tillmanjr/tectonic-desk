@@ -6,7 +6,7 @@ import EventDetailBody from "./EventDetailBody.vue";
 import MarkButton from "./MarkButton.vue";
 import { fmtMag, placeOf } from "../lib/format.js";
 import { CATALOG, SELECT, useInjected } from "../lib/keys.js";
-import type { MarkSubject } from "../lib/marks.js";
+import { thumbFrameFor, type MarkSubject } from "../lib/marks.js";
 import { panelsOverTheater } from "../lib/theater.js";
 
 /** The event side panel: header, mark row and the fetched body; open while an event is selected. */
@@ -24,7 +24,7 @@ const subject = computed<MarkSubject | null>(() => {
   return {
     kind: "event",
     ref: h.id,
-    frame: r !== null && r.bbox !== null ? "wc" : "world",
+    frame: thumbFrameFor(r),
     lon: h.longitude,
     lat: h.latitude,
     headline: `M${fmtMag(h.mag, true)} ${h.magType ?? ""}`.trim(),

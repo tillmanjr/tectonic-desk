@@ -75,6 +75,35 @@ describe("App", () => {
     expect(wrapper.find(".detail").classes()).not.toContain("open");
   });
 
+  it("puts the page picker beside Help, and the region tabs before it only when all fits one line", async () => {
+    const observers: (() => void)[] = [];
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(cb: () => void) {
+          observers.push(cb);
+        }
+        observe = vi.fn();
+        disconnect = disconnect;
+      },
+    );
+    // Below zero: nothing fits, even the zero widths happy-dom measures.
+    let room = -1;
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => room);
+    const { wrapper } = await mountApp("/earthquakes");
+    const header = wrapper.find("header");
+    expect(header.find(".pagesgrp [data-tour=pages]").exists()).toBe(true);
+    expect(header.find(".regionsgrp [data-tour=regions]").exists()).toBe(true);
+    expect(header.classes()).not.toContain("oneline");
+    room = 5000;
+    for (const fire of observers) fire();
+    await flushPromises();
+    expect(header.classes()).toContain("oneline");
+    wrapper.unmount();
+    expect(disconnect).toHaveBeenCalled();
+  });
+
   it("redirects an unknown region to global", async () => {
     const { wrapper, router } = await mountApp("/mars");
     expect(router.currentRoute.value.path).toBe("/earthquakes");

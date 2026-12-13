@@ -5,7 +5,7 @@ import { CATALOG, CLOCK, useInjected } from "../lib/keys.js";
 import { summary } from "../lib/stats.js";
 import { vHint } from "../lib/hint.js";
 
-const { events } = useInjected(CATALOG);
+const { events, scope } = useInjected(CATALOG);
 const clock = useInjected(CLOCK);
 const s = computed(() => summary(events.value, clock.now.value));
 </script>
@@ -16,6 +16,7 @@ const s = computed(() => summary(events.value, clock.now.value));
       <div class="k">Events</div>
       <div class="v num">{{ s.count }}</div>
       <div class="s">{{ s.last24h }} in the last 24 h</div>
+      <div v-if="scope !== null" class="s scope">{{ scope.label }}</div>
     </div>
     <div class="stat">
       <div class="k">Largest</div>

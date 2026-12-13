@@ -1,4 +1,10 @@
-import type { ApiRegion, FieldRaster, FieldsFile } from "@tectonic/shared";
+import {
+  boxesOverlap,
+  isMyRegionId,
+  type ApiRegion,
+  type FieldRaster,
+  type FieldsFile,
+} from "@tectonic/shared";
 import { geoPath, type GeoPath } from "d3-geo";
 import { select as d3select } from "d3-selection";
 import "d3-transition";
@@ -20,13 +26,14 @@ import type { ApiClient } from "./api.js";
 import { loadBasemapFor, resetBasemapCache } from "./basemap-cache.js";
 import { loadFields, rasterFor, resetFieldsCache, viewOf, type FieldChoice } from "./fields.js";
 import { usePinTool, type PinTool } from "./pin-tool.js";
-import { fmtLatLon, pinTitle, type PinsStore } from "./pins.js";
+import { fmtLatLon, pinTitle, pinViewOf, type PinsStore } from "./pins.js";
 import { measureLines, measureOf } from "./measure.js";
 import type { Section } from "./section.js";
 import { useSectionTool, type SectionTool } from "./section-tool.js";
 import { mustRef } from "./dom.js";
 import {
   AGE_CODES,
+  FAULT_DATA_BOX,
   faultFeatures,
   faultIndex,
   faultTitle,
@@ -79,6 +86,8 @@ export interface MapViewOptions {
   /** The global frame's centre longitude in the route and its setter; regional frames ignore it. */
   centre: Readonly<Ref<number>>;
   setCentre: (lon: number) => void;
+  /** Fault ids a reader's region is restricted to, drawn instead of the age classes; else null. */
+  faultIds: () => readonly string[] | null;
 }
 
 export interface MapViewFrame {
@@ -221,8 +230,11 @@ export function useMapView(opts: MapViewOptions): MapView {
         fieldError.value = true;
       });
   });
-  const fieldAvailable = computed(
-    () => !view.value.frame.global || opts.centre.value === DEFAULT_CENTRE,
+  // The grids exist for the Global and West Coast frames only; a reader's region has neither.
+  const fieldAvailable = computed(() =>
+    isMyRegionId(view.value.region.id)
+      ? false
+      : !view.value.frame.global || opts.centre.value === DEFAULT_CENTRE,
   );
   const fieldRaster = computed(() =>
     fieldAvailable.value
@@ -230,7 +242,7 @@ export function useMapView(opts: MapViewOptions): MapView {
       : null,
   );
   const section = useSectionTool(opts.section, opts.setSection);
-  const pin = usePinTool(opts.pins, () => viewOf(view.value.frame.global));
+  const pin = usePinTool(opts.pins, () => pinViewOf(view.value.region));
   const measured = ref<Section | null>(null);
   const ruler = useSectionTool(measured, (s) => {
     measured.value = s;
@@ -364,12 +376,22 @@ export function useMapView(opts: MapViewOptions): MapView {
   const faults = shallowRef<FaultFeature[]>([]);
   let faultsRequested = false;
   const hoveredFault = ref<FaultHit | null>(null);
-  /** The West Coast view is the only preset with a bbox, and the only one the fault file covers. */
-  const hasFaults = computed(() => view.value.region.bbox !== null);
-  const faultsOn = computed(() => hasFaults.value && faultAges.value.length > 0);
-  const visibleFaults = computed(() =>
-    faults.value.filter((f) => faultAges.value.includes(f.properties.age)),
+  /** The fault file covers the West Coast; a reader's box gets faults only where it reaches that. */
+  const hasFaults = computed(() => {
+    const b = view.value.region.bbox;
+    return b !== null && boxesOverlap(b, FAULT_DATA_BOX);
+  });
+  /** A reader's region restricted to chosen faults draws those traces, whatever the age toggles. */
+  const chosenFaults = computed(() => opts.faultIds());
+  const faultsOn = computed(
+    () => hasFaults.value && (chosenFaults.value !== null || faultAges.value.length > 0),
   );
+  const visibleFaults = computed(() => {
+    const ids = chosenFaults.value;
+    return faults.value.filter((f) =>
+      ids === null ? faultAges.value.includes(f.properties.age) : ids.includes(f.properties.id),
+    );
+  });
   const faultIdx = computed(() =>
     faultIndex(visibleFaults.value, (c) => view.value.frame.projection(c)),
   );

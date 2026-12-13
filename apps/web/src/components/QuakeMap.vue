@@ -40,6 +40,7 @@ const mv = useMapView({
   centre: useInjected(CENTRE),
   setCentre: useInjected(SET_CENTRE),
   pins: useInjected(PINS),
+  faultIds: () => catalog.scope.value?.faultIds ?? null,
 });
 const q = useQuakeLayer({ catalog, clock, zone, mv });
 const shake = useShakeLayer({ api, catalog, mv });

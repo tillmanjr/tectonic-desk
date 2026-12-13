@@ -437,7 +437,7 @@ export const MAP_PIN: Tour = {
     {
       id: "intro",
       title: "Your pin",
-      body: "One pin of your own on each map view, Global and West Coast, kept in this browser: a field site, a station, home. This deep dive opens the pin bar but leaves your pin to you.",
+      body: "One pin of your own on each map view (Global, West Coast and each of your own regions), kept in this browser: a field site, a station, home. This deep dive opens the pin bar but leaves your pin to you.",
       targets: ["map.pin"],
     },
     {
@@ -473,7 +473,7 @@ export const MAP_PIN: Tour = {
     {
       id: "recent",
       title: "Recent",
-      body: "Recent lists your last 24 placements, from both views, each with when it was placed, its name, coordinates and view. A pin moved or removed keeps its entry.",
+      body: "Recent lists your last 24 placements, from every view, each with when it was placed, its name, coordinates and view. A pin moved or removed keeps its entry.",
       targets: ["map.pinbar"],
       enter: pinBar,
     },
