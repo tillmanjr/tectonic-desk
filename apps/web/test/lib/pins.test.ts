@@ -7,9 +7,12 @@ import {
   PIN_HISTORY,
   PIN_NAME_MAX,
   PINS_KEY,
+  pinLabel,
   pinTitle,
+  pinViewOf,
   type Pin,
 } from "../../src/lib/pins.js";
+import { GLOBAL, WC } from "../support/events.js";
 
 const pin = (over: Partial<Pin> = {}): Pin => ({
   id: "p1",
@@ -132,6 +135,35 @@ describe("createPins", () => {
     pins.remove("global");
     expect(pins.doc.value.current.global).toBeNull();
     expect(pins.doc.value.history).toHaveLength(3);
+  });
+
+  it("gives each of the reader's regions its own pin, apart from the presets'", () => {
+    const storage = new Map<string, string>();
+    const s = createPins({
+      getItem: (k) => storage.get(k) ?? null,
+      setItem: (k, v) => {
+        storage.set(k, v);
+      },
+    });
+    s.place("wc", [-122, 37]);
+    s.place("my-japan", [139.7, 35.7]);
+    s.move("my-japan", [140, 36]);
+    expect(s.doc.value.current.wc).toMatchObject({ lon: -122, lat: 37 });
+    expect(s.doc.value.current["my-japan"]).toMatchObject({ view: "my-japan", lon: 140 });
+    const again = createPins({ getItem: (k) => storage.get(k) ?? null, setItem: () => undefined });
+    expect(again.doc.value.current["my-japan"]).toMatchObject({ lon: 140, lat: 36 });
+    expect(parsePin(pin({ view: "my-" as "global" }))).toBeNull();
+    s.remove("my-japan");
+    expect(s.doc.value.current["my-japan"]).toBeNull();
+  });
+
+  it("picks the pin slot for a region: the preset's, or the reader's region's own", () => {
+    expect(pinViewOf(GLOBAL)).toBe("global");
+    expect(pinViewOf(WC)).toBe("wc");
+    expect(pinViewOf({ ...WC, id: "my-japan" })).toBe("my-japan");
+    expect(pinLabel("global", [])).toBe("Global");
+    expect(pinLabel("my-japan", [{ id: "my-japan", name: "Japan" }])).toBe("Japan");
+    expect(pinLabel("my-gone", [])).toBe("Your region");
   });
 
   it("caps the history at the newest placements", () => {

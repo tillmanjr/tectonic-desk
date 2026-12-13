@@ -94,6 +94,19 @@ export function gridOf(events: ApiEvent[]): ApiEventGrid {
 export function fakeApi(over: Partial<ApiClient> = {}): ApiClient {
   return {
     regions: vi.fn().mockResolvedValue([GLOBAL, WC]),
+    // One worldwide M2.5+ backfill span, as the local catalogue holds.
+    coverage: vi.fn().mockResolvedValue({
+      spans: [
+        {
+          from: "2016-10-01T00:00:00.000Z",
+          to: "2026-09-01T00:00:00.000Z",
+          minMag: 2.5,
+          bbox: null,
+          events: 287173,
+          windows: 119,
+        },
+      ],
+    }),
     events: vi.fn().mockResolvedValue(listOf([event()])),
     summary: vi.fn().mockResolvedValue(summaryOf([event()])),
     grid: vi.fn().mockResolvedValue(gridOf([event()])),

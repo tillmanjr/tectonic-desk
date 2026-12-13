@@ -4,7 +4,7 @@ import { computed } from "vue";
 import MarkButton from "./MarkButton.vue";
 import VolcanoDetailBody from "./VolcanoDetailBody.vue";
 import { SELECT_VOLCANO, useInjected, VOLCANOES } from "../lib/keys.js";
-import type { MarkSubject } from "../lib/marks.js";
+import { thumbFrameFor, type MarkSubject } from "../lib/marks.js";
 
 /** The volcano side panel: header, mark row and the body; open while a volcano is selected. */
 const store = useInjected(VOLCANOES);
@@ -19,7 +19,7 @@ const subject = computed<MarkSubject | null>(() => {
   return {
     kind: "volcano",
     ref: String(x.number),
-    frame: r !== null && r.bbox !== null ? "wc" : "world",
+    frame: thumbFrameFor(r),
     lon: x.lon,
     lat: x.lat,
     headline: x.name,

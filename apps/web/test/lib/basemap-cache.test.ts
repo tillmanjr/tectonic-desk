@@ -29,6 +29,31 @@ describe("basemap cache", () => {
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
   });
 
+  it("#21 #22 gives a custom box the world basemap, with West Coast states where it overlaps", async () => {
+    stubWorld();
+    const api = fakeApi();
+    const world = await loadBasemapFor(api, GLOBAL);
+    const far = {
+      ...WC,
+      id: "my-a" as const,
+      bbox: { minLon: 170, minLat: -40, maxLon: -170, maxLat: -14 },
+    };
+    expect(await loadBasemapFor(api, far)).toBe(world);
+    expect(api.geo).not.toHaveBeenCalled();
+    const near = {
+      ...WC,
+      id: "my-b" as const,
+      bbox: { minLon: -128, minLat: 40, maxLon: -119, maxLat: 50 },
+    };
+    const both = await loadBasemapFor(api, near);
+    expect(both.land).toBe(world.land);
+    expect(both).not.toBe(world);
+    expect(both.borders.type).toBe("MultiLineString");
+    expect(vi.mocked(api.geo).mock.calls.map(([n]) => n)).toEqual(["wc-states"]);
+    const near2 = { ...near, id: "my-c" as const };
+    expect(await loadBasemapFor(api, near2)).toBe(both);
+  });
+
   it("forgets a failed load so the next call retries", async () => {
     stubWorld(false);
     const api = fakeApi();

@@ -8,7 +8,7 @@ import { SETTINGS, useInjected } from "../lib/keys.js";
 
 /**
  * The header's settings menu: the time zone, the theme, the panel's beachball, auto-zoom to a
- * selected event, its panel in theater mode, the ◆ deep dive marks and the glossary's underlines and trigger, behind one button. The menu stays in the page while closed (v-show) so a tour can flip
+ * selected event, its panel in theater mode, the ◆ deep dive marks, the glossary's underlines and trigger, and Labs, behind one button. The menu stays in the page while closed (v-show) so a tour can flip
  * its switches by name and give them back at the end.
  */
 defineProps<{ zone: Zone }>();
@@ -42,6 +42,15 @@ const OPENS: readonly { id: GlossaryOpen; label: string; hint: string }[] = [
 ];
 function pickOpen(mode: GlossaryOpen): void {
   settings.set({ ...settings.current.value, glossaryOpen: mode });
+}
+// Labs: experimental features, folded away until the reader opens the row.
+const labsOpen = ref(false);
+const customRegions = computed(() => settings.current.value.labs.customRegions);
+function toggleCustomRegions(): void {
+  settings.set({
+    ...settings.current.value,
+    labs: { ...settings.current.value.labs, customRegions: !customRegions.value },
+  });
 }
 const root = ref<HTMLElement | null>(null);
 
@@ -189,6 +198,35 @@ onUnmounted(() => {
             {{ o.label }}
           </button>
         </span>
+      </div>
+      <div class="labs">
+        <button
+          type="button"
+          class="labs-head"
+          :aria-expanded="labsOpen"
+          aria-controls="labs-body"
+          @click="labsOpen = !labsOpen"
+        >
+          <span class="slabel">Labs</span>
+          <span class="chev" aria-hidden="true">{{ labsOpen ? "▾" : "▸" }}</span>
+        </button>
+        <div v-if="labsOpen" id="labs-body" class="labs-body">
+          <div class="srow">
+            <span class="slabel">Custom regions</span>
+            <button
+              v-hint="
+                'Your own regions: a box, what it shows, and optionally the faults or volcanoes it keeps, saved in this browser'
+              "
+              type="button"
+              class="theme-btn fixed lab-custom-regions"
+              :aria-pressed="customRegions"
+              @click="toggleCustomRegions"
+            >
+              {{ customRegions ? "On" : "Off" }}
+            </button>
+          </div>
+          <p class="hint">Experimental features; they may change or go away.</p>
+        </div>
       </div>
     </div>
   </div>

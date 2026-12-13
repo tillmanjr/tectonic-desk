@@ -14,7 +14,9 @@ import {
   CLOCK,
   MARKS,
   MARKS_NAV,
+  MY_REGIONS,
   NOTICE,
+  REGION_DRAFT,
   PINS,
   SECTION,
   CENTRE,
@@ -37,6 +39,8 @@ import {
 import { createMarks, type MarksStore } from "../../src/lib/marks.js";
 import { createNotice, type NoticeStore } from "../../src/lib/notice.js";
 import { createPins, type PinsStore } from "../../src/lib/pins.js";
+import { createMyRegions, type MyRegionsStore } from "../../src/lib/my-regions.js";
+import { createRegionDraft, type RegionDraft } from "../../src/lib/region-draft.js";
 import { DEFAULT_CENTRE } from "../../src/lib/centre.js";
 import type { Section } from "../../src/lib/section.js";
 import { createSettings, type SettingsStore } from "../../src/lib/settings.js";
@@ -64,6 +68,8 @@ export interface Context {
   settings: SettingsStore;
   marks: MarksStore;
   pins: PinsStore;
+  myRegions: MyRegionsStore;
+  regionDraft: RegionDraft;
   notice: NoticeStore;
   section: Ref<Section | null>;
   centre: Ref<number>;
@@ -152,6 +158,8 @@ export async function makeContext(
     settings: createSettings(null),
     marks: createMarks(null),
     pins: createPins(null, () => now),
+    myRegions: createMyRegions(null),
+    regionDraft: createRegionDraft(),
     notice: createNotice(),
     section: ref<Section | null>(null),
     setSection: vi.fn(),
@@ -200,6 +208,8 @@ export function mountWith(
       provide(SETTINGS, ctx.settings);
       provide(MARKS, ctx.marks);
       provide(PINS, ctx.pins);
+      provide(MY_REGIONS, ctx.myRegions);
+      provide(REGION_DRAFT, ctx.regionDraft);
       provide(MARKS_NAV, ctx.nav);
       provide(NOTICE, ctx.notice);
       provide(SECTION, ctx.section);

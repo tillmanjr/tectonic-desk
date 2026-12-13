@@ -129,20 +129,22 @@ Types for every response are in `packages/shared/src/api.ts`.
 the page is at http://localhost:4710 and `/api` is proxied to port 4711.
 
 - `/` lands on Active Earth; `/earthquakes` is the Global earthquake view and `/earthquakes/wc` the
-  West Coast one (older `/wc` links redirect there); `?event=<id>` opens the detail panel, so links
-  are shareable.
+  West Coast one (older `/wc` links redirect there); your own regions are `/<page>/my-…`, on the
+  pages their content fits, in the browser that holds them; `?event=<id>` opens the detail panel,
+  so links are shareable.
 - The status line polls `GET /api/status` every minute and refetches the catalog when a feed sync
   has landed. It turns amber after 30 minutes without a sync and red when the API is unreachable.
 - The header's `⚙` button opens a settings menu that holds the time zone (UTC or the browser's zone, kept in the URL as
   `?tz=local`) and the theme, which follows the system by default and cycles auto, light, dark.
 - The focal-mechanism math lives in `packages/shared`; only the canvas raster is in the web app.
 - The filter bar above the map narrows magnitude and depth (inclusive, either bound optional) for
-  the map, catalog and charts; the summary tiles and major events stay unfiltered. Filters live in
+  the map, catalog and charts; the summary tiles and major events stay unfiltered (a region's
+  near-fault choice narrows them too). Filters live in
   the URL (`minMag`, `maxMag`, `minDepth`, `maxDepth`); the magnitude minimum cannot go below the
   view's floor, and the b-value's Mc rises with it.
 - A window (a length, from, to; inclusive calendar days) loads that span from the server for the
   map, catalog and charts. The inputs always show the window in force: "from" defaults to thirty
-  days before today and "to" to today, and the magnitude minimum shows the view's floor; Reset
+  days before today on Global and West Coast, or to your own region's window, and "to" to today, and the magnitude minimum shows the view's floor; Reset
   returns to those defaults; only explicit bounds go in the URL (`since`, `until`). Dates reach
   back to 1900-01-01. The length select reads the dates (30 or 90 days, 1, 10 or 50 years, since
   1900, else Custom); picking a length sets "from" that far before "to", and changing "to" while a
@@ -166,6 +168,14 @@ the page is at http://localhost:4710 and `/api` is proxied to port 4711.
   bars, one map with the volcano triangles under the earthquake markers and both legends, then the
   earthquake table and charts followed by the volcano table and charts. One selection is open at a
   time: picking a quake closes the volcano panel and vice versa.
+- **Your own regions** (a Labs feature: Settings → Labs → Custom regions, off by default).
+  `＋` beside the region tabs defines a region: a box (drawn on the map or
+  typed, and it may cross 180°), what it shows (everything, earthquakes or volcanoes), a magnitude
+  floor and a window it opens on, and optionally the West Coast Quaternary fault sections whose
+  nearby earthquakes it keeps (epicentre to surface trace; dip ignored) or chosen volcanoes. Saved
+  in the browser only (`localStorage`, `tectonic.regions`), with export and import; two tabs
+  inline (pinned first, then recent), the rest under `More`. Each has its own map pin, and the
+  status line says when its window reaches back past the box's backfilled record.
 - **Marked events.** `☆ Mark` under the name in either detail panel saves the view (page, region,
   window, filters and selection) under a name of your choosing, in the browser only
   (`localStorage`, `tectonic.marks`); nothing is sent anywhere. `Marks · N` in the header opens
@@ -213,7 +223,8 @@ the page is at http://localhost:4710 and `/api` is proxied to port 4711.
   shaded at its forecast time under the bands, with a swatch row and the time in the legend; a
   frame chosen on the Space page is the one the maps show.
 - **Field overlays.** `Field` in the map toolbar draws a gravity or magnetic anomaly raster under
-  the line work, on every map page, off by default. Gravity is the Scripps free-air anomaly on
+  the line work, on every map page, off by default (not on your own regions: the select is
+  disabled there, with the reason). Gravity is the Scripps free-air anomaly on
   the global view (EGM2008 over land, clipped at ±120 mGal) and the USGS DDS-9 isostatic residual
   on the West Coast view (conterminous US only, ±80 mGal); magnetic is the EMAG2v3 total-field
   anomaly at 4 km on both views, on an equalised ramp. The legend gains the ramp, its ticks and a
@@ -241,13 +252,14 @@ the page is at http://localhost:4710 and `/api` is proxied to port 4711.
   the window at the floor in force; if the total fits, every event is loaded, otherwise the marker
   floor is raised to M5, M6 or M7 (the lowest band that fits) and the page says so under the Refine
   bar and in the map's count line. In that overview mode the map offers a Density toggle (off by
-  default) that shades `GET /api/events/grid` cells (2° globally, 0.5° on the West Coast) under
+  default) that shades `GET /api/events/grid` cells (2° globally, 0.5° on regional views) under
   the markers, the time chart shows events per day, month or year with the largest magnitude in
   each, and the table and magnitude charts use the raised floor (the b-value's Mc follows it).
 - The time chart marks the breaks in the record whenever they fall inside the window: 1964 (WWSSN,
   ISC), 1973 (NEIC PDE enters ComCat) and 1976 (Global CMT). A step in the counts at those lines is
   detection, not seismicity.
-- The West Coast view draws the USGS Quaternary Fault and Fold Database under the plate
+- The West Coast view, and any of your own regions whose box reaches the West Coast fault data,
+  draws the USGS Quaternary Fault and Fold Database under the plate
   boundaries, coloured by age of last movement in the USGS convention (historic red through
   Quaternary grey) and solid, dashed or dotted by mapping certainty. A toolbar checkbox and menu pick
   which age classes are shown (all, none or any subset; the default is the historic and latest

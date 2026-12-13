@@ -2,18 +2,20 @@
 import { computed } from "vue";
 import { fmtStamp } from "../lib/format.js";
 import { vHint } from "../lib/hint.js";
-import { PINS, useInjected, ZONE } from "../lib/keys.js";
+import { MY_REGIONS, PINS, useInjected, ZONE } from "../lib/keys.js";
 import type { PinTool } from "../lib/pin-tool.js";
-import { fmtLatLon, PIN_NAME_MAX, PIN_VIEW_LABELS, type PinView } from "../lib/pins.js";
+import { fmtLatLon, PIN_NAME_MAX, pinLabel, type PinView } from "../lib/pins.js";
 
 /**
  * The strip under the map toolbar while the pin bar is open: placing, the
  * live coordinates, the pin's name, re-placing or removing it, and the
- * recent placements across both views.
+ * recent placements across every view.
  */
 const props = defineProps<{ tool: PinTool; view: PinView }>();
 const pins = useInjected(PINS);
 const zone = useInjected(ZONE);
+const myRegions = useInjected(MY_REGIONS);
+const labelOf = (v: PinView): string => pinLabel(v, myRegions.list.value);
 const { tool } = props;
 const history = computed(() => pins.doc.value.history);
 const where = computed(() => {
@@ -28,7 +30,7 @@ function rename(ev: Event): void {
 
 <template>
   <div class="pinbar" role="group" aria-label="Map pin">
-    <span class="ptitle">Pin · {{ PIN_VIEW_LABELS[view] }}</span>
+    <span class="ptitle">Pin · {{ labelOf(view) }}</span>
     <span
       v-hint="'Latitude, longitude in decimal degrees (WGS84); south and west are negative.'"
       class="pcoords"
@@ -81,7 +83,7 @@ function rename(ev: Event): void {
           <span class="pwhen">{{ fmtStamp(h.placed, zone) }}</span>
           <span class="pwho">{{ h.name === "" ? "unnamed" : h.name }}</span>
           <span class="pat">{{ fmtLatLon(h.lon, h.lat) }}</span>
-          <span class="pview">{{ PIN_VIEW_LABELS[h.view] }}</span>
+          <span class="pview">{{ labelOf(h.view) }}</span>
         </li>
       </ol>
     </details>

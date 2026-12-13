@@ -1,15 +1,27 @@
+import { isMyRegionId, type ApiRegion, type MyRegionId } from "@tectonic/shared";
 import { ref, type Ref } from "vue";
 
 /**
- * The reader's map pins: at most one per map view (Global, West Coast), kept
- * in localStorage with a history of the most recent placements. Moving or
- * renaming a pin updates its history entry; removing it keeps the entry.
+ * The reader's map pins: at most one per map view (Global, West Coast, and each
+ * of the reader's own regions), kept in localStorage with a history of the most
+ * recent placements. Moving or renaming a pin updates its history entry;
+ * removing it keeps the entry.
  */
 
-/** The map views a pin belongs to: the same split as the field rasters. */
-export type PinView = "global" | "wc";
+/** The map views a pin belongs to: the two presets, or one of the reader's regions by id. */
+export type PinView = "global" | "wc" | MyRegionId;
 export const PIN_VIEWS: readonly PinView[] = ["global", "wc"];
-export const PIN_VIEW_LABELS: Record<PinView, string> = { global: "Global", wc: "West Coast" };
+export const PIN_VIEW_LABELS = { global: "Global", wc: "West Coast" } as const;
+
+/** The pin slot for a region: the reader's region's own, else the preset's. */
+export const pinViewOf = (r: ApiRegion): PinView =>
+  isMyRegionId(r.id) ? r.id : r.bbox === null ? "global" : "wc";
+
+/** A view's name for the pin bar: the preset's, the reader's region's, or a stand-in once it is gone. */
+export function pinLabel(view: PinView, mine: readonly { id: string; name: string }[]): string {
+  if (view === "global" || view === "wc") return PIN_VIEW_LABELS[view];
+  return mine.find((r) => r.id === view)?.name ?? "Your region";
+}
 
 export interface Pin {
   id: string;
@@ -23,7 +35,8 @@ export interface Pin {
 }
 
 export interface PinsDocument {
-  current: Record<PinView, Pin | null>;
+  /** Each view's pin; a view without an entry has none. */
+  current: Partial<Record<PinView, Pin | null>>;
   /** Newest first, at most `PIN_HISTORY`. */
   history: Pin[];
 }
@@ -35,7 +48,8 @@ export const PIN_NAME_MAX = 80;
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
-const isView = (v: unknown): v is PinView => v === "global" || v === "wc";
+const isView = (v: unknown): v is PinView =>
+  v === "global" || v === "wc" || (typeof v === "string" && isMyRegionId(v));
 const inRange = (v: unknown, lim: number): v is number =>
   typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= lim;
 
@@ -65,9 +79,9 @@ export function parsePins(raw: string | null): PinsDocument {
   }
   if (!isRecord(parsed)) return doc;
   const current = isRecord(parsed.current) ? parsed.current : {};
-  for (const view of PIN_VIEWS) {
-    const p = parsePin(current[view]);
-    doc.current[view] = p !== null && p.view === view ? p : null;
+  for (const [view, v] of Object.entries(current)) {
+    const p = parsePin(v);
+    if (p !== null && p.view === view) doc.current[p.view] = p;
   }
   const history = Array.isArray(parsed.history) ? parsed.history : [];
   doc.history = history
@@ -126,7 +140,7 @@ export function createPins(
   }
   /** Applies a change to the view's pin and to its history entry. */
   function update(view: PinView, change: Partial<Pick<Pin, "lon" | "lat" | "name">>): void {
-    const pin = doc.value.current[view];
+    const pin = doc.value.current[view] ?? null;
     if (pin === null) return;
     const next = { ...pin, ...change };
     commit({
@@ -152,7 +166,7 @@ export function createPins(
       update(view, { name: name.trim().slice(0, PIN_NAME_MAX) });
     },
     remove(view) {
-      if (doc.value.current[view] === null) return;
+      if ((doc.value.current[view] ?? null) === null) return;
       commit({ ...doc.value, current: { ...doc.value.current, [view]: null } });
     },
   };

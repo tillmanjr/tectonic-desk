@@ -7,6 +7,7 @@ export * from "./greatcircle.js";
 export * from "./space.js";
 export * from "./sun.js";
 export * from "./shakemap.js";
+export * from "./my-region.js";
 
 export type MechanismKind = "mt" | "fm";
 

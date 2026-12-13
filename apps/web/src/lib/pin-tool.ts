@@ -47,7 +47,7 @@ export interface PinTool {
 }
 
 export function usePinTool(pins: PinsStore, view: () => PinView): PinTool {
-  const pin = computed(() => pins.doc.value.current[view()]);
+  const pin = computed(() => pins.doc.value.current[view()] ?? null);
   const open = ref(false);
   const armed = ref(false);
   const cursor = ref<LonLat | null>(null);

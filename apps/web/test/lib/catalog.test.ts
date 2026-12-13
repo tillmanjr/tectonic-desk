@@ -97,6 +97,67 @@ describe("createCatalog", () => {
     expect(api.events).toHaveBeenCalledTimes(1);
     expect(await c.setRegion("mars")).toBe(false);
   });
+  it("serves the reader's regions beside the presets and reloads one that changes while active", async () => {
+    const api = fakeApi();
+    const c = createCatalog(api, now);
+    await c.init();
+    const mine = {
+      ...WC,
+      id: "my-a" as const,
+      name: "Mine",
+      bbox: { minLon: 170, minLat: -40, maxLon: -170, maxLat: -14 },
+    };
+    expect(await c.setRegion("my-a")).toBe(false);
+    c.setMine([mine]);
+    expect(c.mine.value).toEqual([mine]);
+    expect(await c.setRegion("my-a")).toBe(true);
+    expect(c.region.value?.name).toBe("Mine");
+    expect(vi.mocked(api.events).mock.calls.at(-1)?.[0]).toMatchObject({
+      bbox: "170,-40,-170,-14",
+    });
+    c.setMine([mine]);
+    expect(api.events).toHaveBeenCalledTimes(1);
+    c.setMine([{ ...mine, minMag: 3 }]);
+    await flush();
+    expect(api.events).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(api.events).mock.calls.at(-1)?.[0]).toMatchObject({ minMag: 3 });
+    c.setMine([{ ...mine, name: "Renamed", minMag: 3 }]);
+    await flush();
+    expect(api.events).toHaveBeenCalledTimes(2);
+    expect(c.region.value?.name).toBe("Renamed");
+    c.setMine([]);
+    expect(c.region.value).toBeNull();
+  });
+  it("#24 narrows the live and range lists to a scope, and counts the window from it", async () => {
+    const api = fakeApi({
+      events: vi.fn().mockResolvedValue({
+        events: [event({ id: "a" }), event({ id: "b" })],
+        count: 2,
+        truncated: false,
+        query: {},
+      }),
+      summary: vi.fn().mockResolvedValue({ by: "day", bins: [] }),
+    });
+    const c = createCatalog(api, now);
+    await c.init();
+    await c.setRegion("wc");
+    const scope = {
+      label: "near 1 fault · 10 km",
+      faultIds: ["55-c"],
+      keep: (e: { id: string }) => e.id === "a",
+    };
+    c.setScope(scope);
+    expect(c.scope.value).toBe(scope);
+    expect(c.events.value.map((e) => e.id)).toEqual(["a"]);
+    c.setRange(win);
+    await flush();
+    expect(c.windowEvents.value.map((e) => e.id)).toEqual(["a"]);
+    expect(c.windowTotal.value).toBe(1);
+    c.setScope(null);
+    expect(c.events.value.map((e) => e.id)).toEqual(["a", "b"]);
+    expect(c.windowEvents.value.map((e) => e.id)).toEqual(["a", "b"]);
+    expect(c.windowTotal.value).toBe(0);
+  });
   it("filters the list and raises the floor with the magnitude minimum", async () => {
     const api = fakeApi({
       events: vi.fn().mockResolvedValue({

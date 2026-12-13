@@ -8,6 +8,7 @@ import HelpMenu from "./HelpMenu.vue";
 import ManualPage from "./ManualPage.vue";
 import MarksOverlay from "./MarksOverlay.vue";
 import PageSwitch from "./PageSwitch.vue";
+import RegionForm from "./RegionForm.vue";
 import RegionTabs from "./RegionTabs.vue";
 import SettingsMenu from "./SettingsMenu.vue";
 import SpacePage from "./SpacePage.vue";
@@ -28,6 +29,7 @@ import {
   parseFilter,
   rangeInstants,
   resolveDates,
+  defaultDaysFor,
   type EventFilter,
 } from "../lib/filters.js";
 import type { Zone } from "../lib/format.js";
@@ -38,7 +40,9 @@ import {
   CLOCK,
   MARKS,
   MARKS_NAV,
+  MY_REGIONS,
   NOTICE,
+  REGION_DRAFT,
   SECTION,
   CENTRE,
   SET_CENTRE,
@@ -63,7 +67,21 @@ import { GLOSSARY_CHAPTER, TERM_OPEN_EVENT } from "../lib/glossary.js";
 import { chaptersOf, MANUAL, manualHash, parseManualHash, type ManualNav } from "../lib/manual.js";
 import { hereTarget } from "../lib/marks-nav.js";
 import { ALL_GROUP, createMarks, MARK_TERMS } from "../lib/marks.js";
+import {
+  copyOf,
+  createMyRegions,
+  fitsPage,
+  newDraft,
+  toApiRegion,
+  type RegionPage,
+} from "../lib/my-regions.js";
+import { isMyRegionId, type MyRegion, type MyRegionDraft } from "@tectonic/shared";
 import { createNotice } from "../lib/notice.js";
+import { createRegionDraft } from "../lib/region-draft.js";
+import { mustRef } from "../lib/dom.js";
+import { watchOneLine } from "../lib/header-fit.js";
+import { faultLabel, loadFaultFeatures } from "../lib/faults.js";
+import { nearFaults } from "../lib/near-faults.js";
 import { centreQuery, parseCentre } from "../lib/centre.js";
 import { parseSection, sectionQuery, type Section } from "../lib/section.js";
 import { createPins } from "../lib/pins.js";
@@ -95,6 +113,7 @@ const theme = inject(THEME, null) ?? createTheme();
 const settings = inject(SETTINGS, null) ?? createSettings();
 const marks = inject(MARKS, null) ?? createMarks();
 const pins = inject(PINS, null) ?? createPins();
+const myRegions = inject(MY_REGIONS, null) ?? createMyRegions();
 const notice = createNotice();
 const now = (): Date => clock.now.value;
 const catalog = createCatalog(api, now);
@@ -112,6 +131,8 @@ provide(THEME, theme);
 provide(SETTINGS, settings);
 provide(MARKS, marks);
 provide(PINS, pins);
+provide(MY_REGIONS, myRegions);
+provide(REGION_DRAFT, createRegionDraft());
 provide(NOTICE, notice);
 provide(CATALOG, catalog);
 provide(STATUS, status);
@@ -199,18 +220,44 @@ const routeFilter = computed(() =>
 );
 /** The window the route asks for: explicit dates, else the default trailing days up to today. */
 const routeRange = computed(() =>
-  rangeInstants(resolveDates(routeFilter.value, clock.now.value, zone.value), zone.value),
+  rangeInstants(
+    resolveDates(routeFilter.value, clock.now.value, zone.value, defaultDaysFor(region.value)),
+    zone.value,
+  ),
 );
 const routeVolcanoFilter = computed(() => parseVolcanoFilter(route.query));
 const routeSpaceRange = computed(() => parseSpaceRange(route.query));
 /** The range as its route keys, so a watch fires only when the range itself changes. */
 const routeSpaceKey = computed(() => JSON.stringify(spaceRangeQuery(routeSpaceRange.value)));
 
+/** The page as region tabs see it; Space has no region, so its hidden tabs list everything. */
+const regionPage = computed<RegionPage>(() => (page.value === "space" ? "active" : page.value));
+/** Settings → Labs → Custom regions; off by default. */
+const customRegionsOn = computed(() => settings.current.value.labs.customRegions);
+/** Why a custom region in the route can't open on this page, or null when it can. */
+function refusal(id: string): string | null {
+  if (!isMyRegionId(id)) return null;
+  if (!customRegionsOn.value) return "Custom regions are off (Settings → Labs).";
+  const r = myRegions.find(id);
+  if (r === undefined) {
+    return "That region is saved on another device. Import it here to use it.";
+  }
+  if (fitsPage(r.content, regionPage.value)) return null;
+  return `${r.name} shows ${r.content} only, so this page opened at Global.`;
+}
 async function applyRegion(id: string): Promise<void> {
+  const why = refusal(id);
+  if (why !== null) {
+    notice.post(why, 6000);
+    await router.replace(pagePath(page.value, "global"));
+    return;
+  }
   const ok = await catalog.setRegion(id);
   if (!ok && catalog.regions.value.length > 0) {
     await router.replace(pagePath(page.value, "global"));
+    return;
   }
+  if (ok) myRegions.used(id);
 }
 async function boot(): Promise<void> {
   await catalog.init();
@@ -409,9 +456,77 @@ function retry(): void {
   else void catalog.refetch();
 }
 
-watch(routeRegion, (id) => {
+watch([routeRegion, page, customRegionsOn], ([id]) => {
   void applyRegion(id);
 });
+watch(
+  myRegions.list,
+  (list) => {
+    catalog.setMine(list.map(toApiRegion));
+  },
+  { immediate: true },
+);
+
+/**
+ * What the active reader's region narrows the lists to: its chosen volcanoes, and quakes within
+ * its distance of its chosen faults (the traces load once, on first need).
+ */
+let scopeSeq = 0;
+async function applyMyScope(): Promise<void> {
+  const token = ++scopeSeq;
+  const r = myRegions.find(region.value?.id ?? "");
+  volcanoes.setChosen(r?.volcanoes.mode === "chosen" ? r.volcanoes.ids : null);
+  const f = r?.faults ?? { mode: "all" };
+  if (f.mode === "all") {
+    catalog.setScope(null);
+    return;
+  }
+  try {
+    const traces = (await loadFaultFeatures(api)).filter((t) => f.ids.includes(t.properties.id));
+    if (token !== scopeSeq) return;
+    const near = nearFaults(traces, f.km);
+    // Sections, as the form lists them; the file splits one into pieces by style class.
+    const n = new Set(traces.map((t) => faultLabel(t.properties))).size;
+    catalog.setScope({
+      label: `near ${String(n)} fault${n === 1 ? "" : "s"} · ${String(f.km)} km`,
+      faultIds: f.ids,
+      keep: (e) => near(e.longitude, e.latitude),
+    });
+  } catch (e) {
+    console.error("fault traces failed to load", e);
+    catalog.setScope(null);
+  }
+}
+watch([region, myRegions.list], () => void applyMyScope(), { immediate: true });
+
+/** The region form's starting point while it is open: a new draft, or a copy of one being edited. */
+const editingRegion = ref<MyRegion | MyRegionDraft | null>(null);
+// Turning Custom regions off closes the region form along with the tabs.
+watch(customRegionsOn, (on) => {
+  if (!on) editingRegion.value = null;
+});
+function createRegion(): void {
+  editingRegion.value = newDraft(region.value?.bbox ?? null, routeCentre.value);
+}
+function editRegion(id: string): void {
+  const r = myRegions.find(id);
+  if (r !== undefined) editingRegion.value = copyOf(r);
+}
+function saveRegion(d: MyRegion | MyRegionDraft): void {
+  const saved = myRegions.save(d);
+  editingRegion.value = null;
+  const p = fitsPage(saved.content, regionPage.value)
+    ? page.value
+    : saved.content === "volcanoes"
+      ? "volcanoes"
+      : "earthquakes";
+  void router.push({ path: pagePath(p, saved.id), query: withoutSelection() });
+}
+function removeRegion(id: string): void {
+  myRegions.remove(id);
+  editingRegion.value = null;
+  if (routeRegion.value === id) void router.push(pagePath(page.value, "global"));
+}
 watch(region, (r) => {
   volcanoes.setRegion(r);
 });
@@ -440,7 +555,28 @@ watch(routeSpaceKey, () => {
 watch(theme.resolved, () => {
   clearBeachballCache();
 });
+const headerEl = ref<HTMLElement | null>(null);
+const titleEl = ref<HTMLElement | null>(null);
+const pagesEl = ref<HTMLElement | null>(null);
+const regionsEl = ref<HTMLElement | null>(null);
+/** True when the title, region tabs and page picker fit one line beside Help and Settings. */
+const oneline = ref(false);
+/** What to undo on unmount. */
+const cleanups: (() => void)[] = [];
 onMounted(() => {
+  cleanups.push(
+    watchOneLine(
+      mustRef(headerEl, "header"),
+      () => [
+        mustRef(titleEl, "title"),
+        mustRef(regionsEl, "region tabs"),
+        mustRef(pagesEl, "pages"),
+      ],
+      (v) => {
+        oneline.value = v;
+      },
+    ),
+  );
   document.addEventListener(TERM_OPEN_EVENT, openTerm);
   clock.start();
   status.start();
@@ -449,6 +585,7 @@ onMounted(() => {
   void boot();
 });
 onUnmounted(() => {
+  for (const undo of cleanups) undo();
   document.removeEventListener(TERM_OPEN_EVENT, openTerm);
   clock.stop();
   status.stop();
@@ -460,11 +597,13 @@ onUnmounted(() => {
 <template>
   <div class="wrap">
     <div class="topbar">
-      <header>
-        <div class="hdr-left">
+      <!-- Title, page picker and region tabs flow; Help and Settings are pinned top right. The page
+           picker sits beside Help; the tabs go before it when all fits one line, else on their own. -->
+      <header ref="headerEl" :class="{ oneline }">
+        <div ref="titleEl" class="hdr-left">
           <h1>Tectonic Desk<small>Earthquakes · volcanoes · space weather</small></h1>
         </div>
-        <nav class="tools" aria-label="Controls">
+        <nav ref="pagesEl" class="tools pagesgrp" aria-label="Pages">
           <div class="grp">
             <PageSwitch :page="inManual ? null : page" @pick="pickPage" />
             <nav class="pages manualnav" aria-label="Field manual">
@@ -493,17 +632,22 @@ onUnmounted(() => {
               </button>
             </nav>
           </div>
+        </nav>
+        <nav ref="regionsEl" class="tools regionsgrp" aria-label="Regions">
           <div class="grp">
             <!-- The Space page has no region; the tabs stay in the layout, unseen, so the page switch does not shift. -->
             <RegionTabs
               :class="{ ghost: page === 'space' || inManual }"
               :aria-hidden="page === 'space' || inManual ? 'true' : undefined"
+              :page="regionPage"
               @pick="pickRegion"
+              @create="createRegion"
+              @edit="editRegion"
             />
-            <HelpMenu />
-            <SettingsMenu :zone="zone" @toggle-zone="toggleZone" />
           </div>
         </nav>
+        <HelpMenu />
+        <SettingsMenu :zone="zone" @toggle-zone="toggleZone" />
       </header>
       <SpaceStatus v-if="page === 'space'" />
       <StatusLine v-else />
@@ -635,6 +779,14 @@ onUnmounted(() => {
   <DetailPanel />
   <VolcanoDetail v-if="hasVolcanoes(page)" />
   <MarksOverlay v-if="overlay !== null" />
+  <RegionForm
+    v-if="editingRegion !== null"
+    :key="'id' in editingRegion ? editingRegion.id : 'new'"
+    :initial="editingRegion"
+    @save="saveRegion"
+    @cancel="editingRegion = null"
+    @remove="removeRegion"
+  />
   <TourOffer :eligible="plainVisit" :location="route.fullPath" />
   <TourCard />
   <TourReturn />
