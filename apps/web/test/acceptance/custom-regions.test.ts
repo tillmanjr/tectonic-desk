@@ -1,18 +1,23 @@
-// Acceptance tests for custom regions, slice A (docs/superpowers/specs/2026-12-12-custom-regions-design.md).
+// Acceptance tests for custom regions (docs/superpowers/specs/2026-12-12-custom-regions-design.md).
 // Each test names the scenario numbers it covers.
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, provide } from "vue";
 import { createMemoryHistory, RouterView, type Router } from "vue-router";
+import MapDraftBox from "../../src/components/MapDraftBox.vue";
 import RegionTabs from "../../src/components/RegionTabs.vue";
-import type { ApiClient } from "../../src/lib/api.js";
+import type { ApiClient, GeoName } from "../../src/lib/api.js";
 import { createClock } from "../../src/lib/clock.js";
 import { API, CLOCK, MARKS, MY_REGIONS, SETTINGS, THEME } from "../../src/lib/keys.js";
 import { createMarks } from "../../src/lib/marks.js";
 import { createMyRegions, type MyRegionsStore } from "../../src/lib/my-regions.js";
 import { createSettings } from "../../src/lib/settings.js";
 import { createAppRouter } from "../../src/router.js";
-import { fakeApi } from "../support/api.js";
+import { resetCoverageCache } from "../../src/lib/coverage.js";
+import { resetFaultCache } from "../../src/lib/faults.js";
+import { fakeApi, listOf } from "../support/api.js";
+import { event } from "../support/events.js";
+import { faultsTopology } from "../support/faults.js";
 import { stubCanvas } from "../support/canvas.js";
 import { fakeTheme, NOW } from "../support/mount.js";
 import { memoryStorage, myRegion } from "../support/my-regions.js";
@@ -25,10 +30,13 @@ interface Mounted {
   store: MyRegionsStore;
 }
 
-async function mountApp(path: string, store: MyRegionsStore): Promise<Mounted> {
+async function mountApp(
+  path: string,
+  store: MyRegionsStore,
+  api: ApiClient = fakeApi(),
+): Promise<Mounted> {
   stubWorld();
   stubCanvas();
-  const api = fakeApi();
   const router = createAppRouter(createMemoryHistory());
   await router.push(path);
   const Root = defineComponent({
@@ -57,6 +65,281 @@ const activeTab = (w: VueWrapper): string => w.find(".tabs [aria-selected=true] 
 async function fillForm(w: VueWrapper, v: Record<string, string>): Promise<void> {
   for (const [k, value] of Object.entries(v)) await w.find(`#rf-${k}`).setValue(value);
 }
+
+/** The Bay Area box around the fixture's Hayward and Pleasanton traces. */
+const BAY = { minLon: -123, minLat: 37, maxLon: -121, maxLat: 38.5 };
+/** One quake on the Hayward trace, one 60 km off it, both inside BAY. */
+const bayApi = (): ApiClient =>
+  fakeApi({
+    events: vi
+      .fn()
+      .mockResolvedValue(
+        listOf([
+          event({ id: "on", latitude: 37.55, longitude: -122.05 }),
+          event({ id: "off", latitude: 37.1, longitude: -122.9 }),
+        ]),
+      ),
+  });
+
+describe("custom regions (slice C: faults and volcanoes)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+    resetFaultCache();
+  });
+
+  it("#10 offers the faults in the box, searchable, with All earthquakes as the default", async () => {
+    const store = createMyRegions(null);
+    const r = store.save(myRegion({ name: "Bay", bbox: BAY }));
+    const { wrapper } = await mountApp(`/earthquakes/${r.id}`, store);
+    await wrapper.find(".tabs .edit").trigger("click");
+    await flushPromises();
+    expect(wrapper.find("[data-fmode=all]").attributes("aria-pressed")).toBe("true");
+    await wrapper.find("[data-fmode=near]").trigger("click");
+    await flushPromises();
+    const names = () => wrapper.findAll(".faultlist label").map((l) => l.find(".fname").text());
+    expect(names()).toEqual(["Hayward fault zone · Southern Hayward section", "Pleasanton fault"]);
+    await wrapper.find("#rf-fq").setValue("hay");
+    expect(names()).toEqual(["Hayward fault zone · Southern Hayward section"]);
+    expect(wrapper.find<HTMLInputElement>("#rf-km").element.value).toBe("10");
+    expect(wrapper.find(".faultpick .hint").text()).toContain("ignores dip");
+  });
+
+  it("#11 has no fault picker for a box away from the West Coast fault data", async () => {
+    const store = createMyRegions(null);
+    const r = store.save(myRegion({ name: "Arc" }));
+    const { wrapper } = await mountApp(`/earthquakes/${r.id}`, store);
+    await wrapper.find(".tabs .edit").trigger("click");
+    await flushPromises();
+    expect(wrapper.find("[data-fmode]").exists()).toBe(false);
+    expect(wrapper.find(".faultnote").text()).toContain("West Coast US fault data only");
+  });
+
+  it("#12 #24 keeps only quakes near the chosen faults, everywhere the events are shown", async () => {
+    const store = createMyRegions(null);
+    const r = store.save(
+      myRegion({ name: "Bay", bbox: BAY, faults: { mode: "near", ids: ["55-c"], km: 10 } }),
+    );
+    const { wrapper } = await mountApp(`/earthquakes/${r.id}`, store, bayApi());
+    await flushPromises();
+    expect(wrapper.findAll("tr.ev")).toHaveLength(1);
+    expect(wrapper.find(".stats .scope").text()).toBe("near 1 fault · 10 km");
+    expect(wrapper.find(".mapcount").text()).toBe("Showing 1 of 1 events");
+  });
+
+  it("#12 counts faults in the label, and keeps every quake when the traces will not load", async () => {
+    const store = createMyRegions(null);
+    const two = store.save(
+      myRegion({ name: "Bay", bbox: BAY, faults: { mode: "near", ids: ["55-c", "238"], km: 5 } }),
+    );
+    const ok = await mountApp(`/earthquakes/${two.id}`, store, bayApi());
+    expect(ok.wrapper.find(".stats .scope").text()).toBe("near 2 faults · 5 km");
+    ok.wrapper.unmount();
+    resetFaultCache();
+    const api = bayApi();
+    vi.mocked(api.geo).mockRejectedValue(new Error("down"));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const down = await mountApp(`/earthquakes/${two.id}`, store, api);
+    expect(down.wrapper.find(".stats .scope").exists()).toBe(false);
+    expect(down.wrapper.findAll("tr.ev")).toHaveLength(2);
+  });
+
+  it("#24 counts fault sections, not the pieces the file splits them into", async () => {
+    const store = createMyRegions(null);
+    // 55-c and its sibling piece 55-d are one section; the fixture has no 55-d, so add it.
+    const collection = faultsTopology.objects.faults;
+    if (collection?.type !== "GeometryCollection") throw new Error("fixture shape");
+    const [hayward] = collection.geometries;
+    if (hayward === undefined) throw new Error("fixture shape");
+    const split = {
+      ...faultsTopology,
+      objects: {
+        faults: {
+          ...collection,
+          geometries: [
+            ...collection.geometries,
+            { ...hayward, properties: { ...hayward.properties, id: "55-d" } },
+          ],
+        },
+      },
+    };
+    const api = bayApi();
+    const geo = api.geo;
+    vi.mocked(api.geo).mockImplementation((name: GeoName) =>
+      name === "wc-qfaults" ? Promise.resolve(split) : geo(name),
+    );
+    const r = store.save(
+      myRegion({ name: "Bay", bbox: BAY, faults: { mode: "near", ids: ["55-c", "55-d"], km: 10 } }),
+    );
+    const { wrapper } = await mountApp(`/earthquakes/${r.id}`, store, api);
+    expect(wrapper.find(".stats .scope").text()).toBe("near 1 fault · 10 km");
+  });
+
+  it("#23 opens the map, table and charts on the region's own window, still narrowable", async () => {
+    const store = createMyRegions(null);
+    const r = store.save(myRegion({ name: "Year", days: 365, minMag: 3 }));
+    const { wrapper, router, api } = await mountApp(`/earthquakes/${r.id}`, store);
+    expect(wrapper.find(".filters").text()).toContain("M3+ · 1 year");
+    expect(vi.mocked(api.events).mock.calls.at(-1)?.[0]).toMatchObject({
+      since: "2025-10-13T00:00:00.000Z",
+      minMag: 3,
+    });
+    // An explicit range in the route still wins.
+    await router.replace({ query: { since: "2026-10-01" } });
+    await flushPromises();
+    expect(vi.mocked(api.events).mock.calls.at(-1)?.[0]).toMatchObject({
+      since: "2026-10-01T00:00:00.000Z",
+    });
+  });
+
+  it("#25 says how far back the catalogue is complete when the window reaches past it", async () => {
+    resetCoverageCache();
+    const store = createMyRegions(null);
+    const long = store.save(myRegion({ name: "Long", days: 36500 }));
+    const short = store.save(myRegion({ name: "Short", days: 30 }));
+    const low = store.save(myRegion({ name: "Low", days: 30, minMag: 1 }));
+    const a = await mountApp(`/earthquakes/${long.id}`, store);
+    await flushPromises();
+    expect(a.wrapper.find(".status .coverage").text()).toBe(
+      "Complete at M2.5+ from 2016-10-01 in this box; earlier events may be missing.",
+    );
+    await a.router.push(`/earthquakes/${short.id}`);
+    await flushPromises();
+    expect(a.wrapper.find(".status .coverage").exists()).toBe(false);
+    await a.router.push(`/earthquakes/${low.id}`);
+    await flushPromises();
+    expect(a.wrapper.find(".status .coverage").text()).toContain("Not backfilled at M1+");
+    await a.router.push("/earthquakes/wc");
+    await flushPromises();
+    expect(a.wrapper.find(".status .coverage").exists()).toBe(false);
+  });
+
+  it("drops a fault load that a region switch has overtaken", async () => {
+    const store = createMyRegions(null);
+    const r = store.save(
+      myRegion({ name: "Bay", bbox: BAY, faults: { mode: "near", ids: ["55-c"], km: 10 } }),
+    );
+    const api = bayApi();
+    // One pending answer for every request for the traces (the map asks too).
+    let release: (v: unknown) => void = () => undefined;
+    const pending = new Promise((res) => {
+      release = res;
+    });
+    const geo = api.geo;
+    vi.mocked(api.geo).mockImplementation((name: GeoName) =>
+      name === "wc-qfaults" ? pending : geo(name),
+    );
+    const { wrapper, router } = await mountApp(`/earthquakes/${r.id}`, store, api);
+    await router.push("/earthquakes/wc");
+    await flushPromises();
+    release(faultsTopology);
+    await flushPromises();
+    expect(wrapper.find(".stats .scope").exists()).toBe(false);
+  });
+
+  it("#12 saves a fault choice from the form", async () => {
+    const store = createMyRegions(null);
+    const r = store.save(myRegion({ name: "Bay", bbox: BAY }));
+    const { wrapper } = await mountApp(`/earthquakes/${r.id}`, store, bayApi());
+    expect(wrapper.findAll("tr.ev")).toHaveLength(2);
+    await wrapper.find(".tabs .edit").trigger("click");
+    await flushPromises();
+    await wrapper.find("[data-fmode=near]").trigger("click");
+    await flushPromises();
+    await wrapper.find(".rf-save").trigger("click");
+    expect(wrapper.find(".regionform .err").text()).toContain("Choose at least one fault");
+    await wrapper.find("input[data-fault='55-c']").setValue(true);
+    await wrapper.find("#rf-km").setValue("20");
+    await wrapper.find(".rf-save").trigger("click");
+    await flushPromises();
+    expect(store.find(r.id)?.faults).toEqual({ mode: "near", ids: ["55-c"], km: 20 });
+    expect(wrapper.findAll("tr.ev")).toHaveLength(1);
+  });
+
+  it("#13 #14 offers the volcanoes in the box, keeps picks outside it flagged, and shows only picks inside", async () => {
+    const store = createMyRegions(null);
+    const pnw = { minLon: -124, minLat: 36, maxLon: -120, maxLat: 48 };
+    const r = store.save(myRegion({ name: "Cascades", bbox: pnw, content: "volcanoes" }));
+    const { wrapper } = await mountApp(`/volcanoes/${r.id}`, store);
+    await flushPromises();
+    expect(wrapper.find(".mapcount").text()).toBe("Showing 2 of 2 volcanoes");
+    await wrapper.find(".tabs .edit").trigger("click");
+    await wrapper.find("[data-vmode=chosen]").trigger("click");
+    await flushPromises();
+    const rows = () => wrapper.findAll(".volclist label").map((l) => l.find(".vname").text());
+    expect(rows()).toEqual(["Clear Lake", "St. Helens"]);
+    await wrapper.find("#rf-vq").setValue("hel");
+    expect(rows()).toEqual(["St. Helens"]);
+    await wrapper.find("#rf-vq").setValue("");
+    await wrapper.find("input[data-volcano='321050']").setValue(true);
+    // Shrink the box below St. Helens: the pick stays, flagged.
+    await fillForm(wrapper, { n: "40" });
+    expect(wrapper.find(".volclist label.out").text()).toContain("outside the box · not shown");
+    await wrapper.find("input[data-volcano='323010']").setValue(true);
+    await wrapper.find(".rf-save").trigger("click");
+    await flushPromises();
+    expect(store.find(r.id)?.volcanoes).toEqual({ mode: "chosen", ids: [321050, 323010] });
+    expect(wrapper.find(".mapcount").text()).toBe("Showing 1 of 1 volcanoes");
+  });
+
+  it("#20 finds volcanoes on both sides of 180° in a box that crosses it", async () => {
+    const store = createMyRegions(null);
+    const r = store.save(
+      myRegion({
+        name: "Kermadec",
+        bbox: { minLon: 170, minLat: -40, maxLon: -170, maxLat: -14 },
+        content: "volcanoes",
+      }),
+    );
+    const { wrapper } = await mountApp(`/volcanoes/${r.id}`, store);
+    await flushPromises();
+    expect(wrapper.find(".mapcount").text()).toBe("Showing 1 of 1 volcanoes");
+  });
+});
+
+describe("custom regions (slice B: map)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+  });
+
+  it("#18 #27 #28 draws a custom region's box faintly, disables Field with a reason, and has no centre control", async () => {
+    const store = createMyRegions(null);
+    const r = store.save(myRegion({ name: "Arc" }));
+    const { wrapper } = await mountApp(`/earthquakes/${r.id}`, store);
+    expect(wrapper.find(".regionbox").exists()).toBe(true);
+    const field = wrapper.find<HTMLSelectElement>("select[aria-label='Field overlay']");
+    expect(field.element.disabled).toBe(true);
+    expect(wrapper.find(".fieldpick").attributes("data-hint")).toContain("Global and West Coast");
+    expect(wrapper.find(".centrepick").exists()).toBe(false);
+  });
+
+  it("#2 shows the draft box on the map while the form is open, both ways in sync with the fields", async () => {
+    const { wrapper } = await mountApp("/earthquakes", createMyRegions(null));
+    expect(wrapper.find(".draftbox").exists()).toBe(false);
+    await wrapper.find(".newregion").trigger("click");
+    const box = wrapper.find(".draftbox .dbox");
+    expect(box.exists()).toBe(true);
+    const before = box.attributes("d");
+    await fillForm(wrapper, { w: "-130" });
+    expect(wrapper.find(".draftbox .dbox").attributes("d")).not.toBe(before);
+    // A box drawn on the map fills the fields.
+    wrapper.findComponent(MapDraftBox).vm.$emit("draw", {
+      minLon: 170,
+      minLat: -40,
+      maxLon: -170,
+      maxLat: -14,
+    });
+    await flushPromises();
+    const value = (k: string) => wrapper.find<HTMLInputElement>(`#rf-${k}`).element.value;
+    expect([value("w"), value("s"), value("e"), value("n")]).toEqual(["170", "-40", "-170", "-14"]);
+    expect(wrapper.find(".regionform .size").text()).toContain("crosses 180°");
+    await wrapper.find(".rf-cancel").trigger("click");
+    expect(wrapper.find(".draftbox").exists()).toBe(false);
+  });
+});
 
 describe("custom regions (slice A)", () => {
   afterEach(() => {

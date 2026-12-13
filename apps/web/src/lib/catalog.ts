@@ -59,6 +59,14 @@ export interface WindowStats {
   grid: ApiEventGrid | null;
 }
 
+/** A narrowing of the events beyond the server query: a label for the summary, and the test. */
+export interface EventScope {
+  label: string;
+  /** The fault traces the scope is drawn from, for the map to show. */
+  faultIds: readonly string[];
+  keep: (e: ApiEvent) => boolean;
+}
+
 export interface Catalog {
   regions: ShallowRef<ApiRegion[]>;
   /** The reader's own regions (from `my-regions.ts`), selectable like the presets. */
@@ -67,7 +75,10 @@ export interface Catalog {
   setMine(list: ApiRegion[]): void;
   region: ComputedRef<ApiRegion | null>;
   /** The preset window: feeds the summary tiles and the major-event cards. */
-  events: ShallowRef<ApiEvent[]>;
+  events: ComputedRef<ApiEvent[]>;
+  /** What a reader's region narrows every list to (quakes near chosen faults), or null. */
+  scope: Readonly<ShallowRef<EventScope | null>>;
+  setScope(s: EventScope | null): void;
   truncated: Ref<boolean>;
   /** True while the preset window or the date range is being fetched. */
   loading: ComputedRef<boolean>;
@@ -113,8 +124,18 @@ const sameRange = (a: Range | null, b: Range | null): boolean =>
 export function createCatalog(api: ApiClient, now: () => Date): Catalog {
   const regions = shallowRef<ApiRegion[]>([]);
   const regionId = ref<string | null>(null);
-  const events = shallowRef<ApiEvent[]>([]);
-  const rangeEvents = shallowRef<ApiEvent[] | null>(null);
+  // The lists as fetched; `events` and the window are these narrowed by the scope.
+  const liveEvents = shallowRef<ApiEvent[]>([]);
+  const rangeLoaded = shallowRef<ApiEvent[] | null>(null);
+  const scope = shallowRef<EventScope | null>(null);
+  const scoped = (list: ApiEvent[]): ApiEvent[] => {
+    const s = scope.value;
+    return s === null ? list : list.filter(s.keep);
+  };
+  const events = computed(() => scoped(liveEvents.value));
+  const rangeEvents = computed(() =>
+    rangeLoaded.value === null ? null : scoped(rangeLoaded.value),
+  );
   const stats = shallowRef<WindowStats | null>(null);
   const truncated = ref(false);
   // The preset and range loads overlap; each keeps its own flag so one ending does not end both.
@@ -148,7 +169,12 @@ export function createCatalog(api: ApiClient, now: () => Date): Catalog {
     return s === null ? requested.value : Math.max(s.floor, requested.value);
   });
   const raised = computed(() => floor.value > requested.value);
-  const windowTotal = computed(() => stats.value?.total ?? windowEvents.value.length);
+  // The server counts the whole box; under a scope only the loaded, narrowed list can be counted.
+  const windowTotal = computed(() =>
+    scope.value === null
+      ? (stats.value?.total ?? windowEvents.value.length)
+      : windowEvents.value.length,
+  );
   let seq = 0;
   let rangeSeq = 0;
 
@@ -162,7 +188,7 @@ export function createCatalog(api: ApiClient, now: () => Date): Catalog {
         limit: EVENT_LIMIT,
       });
       if (token !== seq) return;
-      events.value = list.events;
+      liveEvents.value = list.events;
       if (range.value === null) truncated.value = list.truncated;
     } catch (e) {
       if (token !== seq) return;
@@ -187,7 +213,7 @@ export function createCatalog(api: ApiClient, now: () => Date): Catalog {
         lower > req ? api.grid({ ...base, cell: gridCellFor(r) }) : Promise.resolve(null),
       ]);
       if (token !== rangeSeq) return;
-      rangeEvents.value = list.events;
+      rangeLoaded.value = list.events;
       truncated.value = list.truncated;
       stats.value = {
         floor: lower,
@@ -213,12 +239,16 @@ export function createCatalog(api: ApiClient, now: () => Date): Catalog {
   function dropRange(): void {
     rangeSeq += 1;
     rangeLoading.value = false;
-    rangeEvents.value = null;
+    rangeLoaded.value = null;
     stats.value = null;
   }
 
   return {
     regions,
+    scope,
+    setScope(s) {
+      scope.value = s;
+    },
     mine,
     setMine(list) {
       const before = region.value;
@@ -279,7 +309,7 @@ export function createCatalog(api: ApiClient, now: () => Date): Catalog {
       if (regionId.value === id) return true;
       regionId.value = id;
       selectedId.value = null;
-      events.value = [];
+      liveEvents.value = [];
       dropRange();
       truncated.value = false;
       await loadAll(r);

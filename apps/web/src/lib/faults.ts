@@ -1,4 +1,6 @@
+import { inBox, type BBox } from "@tectonic/shared";
 import { quadtree } from "d3-quadtree";
+import type { ApiClient } from "./api.js";
 import type { Feature, MultiLineString } from "geojson";
 import { feature } from "topojson-client";
 import type { Topo } from "./geo.js";
@@ -103,6 +105,48 @@ export function faultFeatures(topo: Topo): FaultFeature[] {
     });
   }
   return out;
+}
+
+/** Where the served trace file has data: its bbox (generated, West Coast US), rounded outward. */
+export const FAULT_DATA_BOX: BBox = { minLon: -127.1, minLat: 29.8, maxLon: -104.4, maxLat: 49.0 };
+
+/** "Hayward fault zone · Southern Hayward section", or the name alone; for the region form's list. */
+export const faultLabel = (p: FaultProps): string =>
+  p.section === null ? p.name : `${p.name} · ${p.section}`;
+
+/** The traces with any part inside the box, sampled along each segment so a crossing counts. */
+export function faultsInBox(features: readonly FaultFeature[], b: BBox): FaultFeature[] {
+  const SAMPLES = 8;
+  const touches = (f: FaultFeature): boolean =>
+    f.geometry.coordinates.some((line) =>
+      line.some((p, i) => {
+        const q = line[i + 1] ?? p;
+        for (let k = 0; k <= SAMPLES; k++) {
+          const t = k / SAMPLES;
+          const lon = Number(p[0]) + (Number(q[0]) - Number(p[0])) * t;
+          const lat = Number(p[1]) + (Number(q[1]) - Number(p[1])) * t;
+          if (inBox(lon, lat, b)) return true;
+        }
+        return false;
+      }),
+    );
+  return features.filter(touches);
+}
+
+let loading: Promise<FaultFeature[]> | null = null;
+/** The Quaternary fault traces, fetched once; a failed load is forgotten so the next call retries. */
+export function loadFaultFeatures(api: ApiClient): Promise<FaultFeature[]> {
+  if (loading !== null) return loading;
+  const p = api.geo("wc-qfaults").then((topo) => faultFeatures(topo as Topo));
+  loading = p;
+  p.catch(() => {
+    loading = null;
+  });
+  return p;
+}
+/** Drops the cached traces; for tests. */
+export function resetFaultCache(): void {
+  loading = null;
 }
 
 /** "Hayward fault zone, Southern Hayward section · Historic (<150 yr) · Between 1.0 and 5.0 mm/yr · Right lateral · Dip vertical". */

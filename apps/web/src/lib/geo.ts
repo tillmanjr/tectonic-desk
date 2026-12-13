@@ -1,4 +1,4 @@
-import type { ApiRegion } from "@tectonic/shared";
+import { lonSpan, type ApiRegion, type BBox } from "@tectonic/shared";
 import {
   geoConicConformal,
   geoGraticule,
@@ -19,6 +19,7 @@ type TopoObject = Topo["objects"][string];
 import worldUrl from "world-atlas/countries-50m.json?url";
 import landUrl from "world-atlas/land-110m.json?url";
 import { DEFAULT_CENTRE } from "./centre.js";
+import { projectionNameFor } from "./my-regions.js";
 import { polarity, type Overriding } from "./teeth.js";
 
 export { worldUrl };
@@ -41,6 +42,18 @@ const FIT_POINTS: Record<string, [number, number][]> = {
   ],
 };
 
+/** Points along a box's edges, east from its west edge (past 180° when it crosses), to fit a frame to. */
+export function boxEdgePoints(b: BBox, steps = 8): [number, number][] {
+  const span = lonSpan(b);
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= steps; i++) {
+    const lon = b.minLon + (span * i) / steps;
+    const lat = b.minLat + ((b.maxLat - b.minLat) * i) / steps;
+    pts.push([lon, b.minLat], [lon, b.maxLat], [b.minLon, lat], [b.minLon + span, lat]);
+  }
+  return pts;
+}
+
 /** The frame for a region; a global one is centred on `centre` (degrees east), a regional one ignores it. */
 export function frameFor(region: ApiRegion, centre = DEFAULT_CENTRE): MapFrame {
   if (region.bbox === null) {
@@ -61,15 +74,15 @@ export function frameFor(region: ApiRegion, centre = DEFAULT_CENTRE): MapFrame {
   const width = 1000;
   const height = 700;
   const span = b.maxLat - b.minLat;
-  const points = FIT_POINTS[region.id] ?? [
-    [b.minLon, b.minLat],
-    [b.maxLon, b.minLat],
-    [b.minLon, b.maxLat],
-    [b.maxLon, b.maxLat],
-  ];
-  const projection = geoConicConformal()
-    .parallels([b.minLat + span / 4, b.maxLat - span / 4])
-    .rotate([-(b.minLon + b.maxLon) / 2, 0])
+  const points = FIT_POINTS[region.id] ?? boxEdgePoints(b);
+  // The box's own middle, so a box across 180° is centred there rather than on Greenwich.
+  const mid = b.minLon + lonSpan(b) / 2;
+  const base =
+    projectionNameFor(b) === "Natural Earth"
+      ? geoNaturalEarth1()
+      : geoConicConformal().parallels([b.minLat + span / 4, b.maxLat - span / 4]);
+  const projection = base
+    .rotate([-(mid > 180 ? mid - 360 : mid), 0])
     .clipExtent([
       [0, 0],
       [width, height],
@@ -253,11 +266,12 @@ export async function loadGlobeLand(
 
 /** Land and state borders from the clipped Natural Earth files served by the API. */
 export function regionBasemap(land: Topo, states: Topo): Basemap {
-  const statesObj = firstObject(states);
-  return {
-    land: collection(land, firstObject(land)),
-    borders: mesh(states, statesObj, (a, b) => a !== b),
-  };
+  return { land: collection(land, firstObject(land)), borders: stateLines(states) };
+}
+
+/** The lines between the states of the served West Coast outlines. */
+export function stateLines(states: Topo): MultiLineString {
+  return mesh(states, firstObject(states), (a, b) => a !== b);
 }
 
 type FetchLike = (input: string) => Promise<Pick<Response, "ok" | "status" | "json">>;

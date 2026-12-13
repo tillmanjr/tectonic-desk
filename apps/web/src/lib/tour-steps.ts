@@ -93,7 +93,7 @@ export const ORIENTATION: Tour = {
     {
       id: "regions",
       title: "Regions",
-      body: "Global, or the West Coast at a lower magnitude floor with the USGS Quaternary faults. The region, the selection and the filters live in the address, so a copied link reopens this exact view.",
+      body: "Global, or the West Coast at a lower magnitude floor with the USGS Quaternary faults; ＋ defines a region of your own, saved in this browser. The region, the selection and the filters live in the address, so a copied link reopens this exact view.",
       targets: ["regions"],
     },
     {
@@ -942,7 +942,7 @@ export const REFINE_QUAKES: Tour = {
     {
       id: "magnitude",
       title: "Magnitude",
-      body: "A range in whatever magnitude type the authoritative network reports (Mw, ML, mb, Md …). The minimum cannot go below the region's floor, the magnitude its catalogue is collected at (M4.5 globally, M2.5 on the West Coast); leave the maximum empty for no upper bound. Here M6 and above.",
+      body: "A range in whatever magnitude type the authoritative network reports (Mw, ML, mb, Md …). The minimum cannot go below the region's floor, the magnitude its catalogue is collected at (M4.5 globally, M2.5 on the West Coast, or the one you set for your own region); leave the maximum empty for no upper bound. Here M6 and above.",
       targets: ["refine.mag"],
       enter: refineAt(REFINE_URLS.magnitude, true),
     },
@@ -977,7 +977,7 @@ export const REFINE_QUAKES: Tour = {
     {
       id: "reset",
       title: "Reset",
-      body: "Back to the region's floor, no maximum, no depth bounds and the default 30-day window. It stays grey while nothing is refined.",
+      body: "Back to the region's floor, no maximum, no depth bounds and the region's default window (30 days on the presets). It stays grey while nothing is refined.",
       targets: ["refine.reset"],
       enter: refineAt(REFINE_URLS.long, true),
     },

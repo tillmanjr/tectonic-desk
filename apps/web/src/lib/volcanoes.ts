@@ -1,11 +1,12 @@
-import type {
-  ApiRegion,
-  ApiVolcanoReport,
-  ApiVolcanoStatus,
-  BBox,
-  Eruption,
-  GeoFile,
-  Volcano,
+import {
+  inBox,
+  type ApiRegion,
+  type ApiVolcanoReport,
+  type ApiVolcanoStatus,
+  type BBox,
+  type Eruption,
+  type GeoFile,
+  type Volcano,
 } from "@tectonic/shared";
 import { computed, ref, shallowRef, type ComputedRef, type Ref, type ShallowRef } from "vue";
 import { errorMessage, type ApiClient } from "./api.js";
@@ -191,11 +192,9 @@ export function aviationColor(color: string | null): string {
   }
 }
 
+/** True inside the box, which may cross 180°; every volcano is in for the global view. */
 export function inBBox(v: Volcano, bbox: BBox | null): boolean {
-  if (bbox === null) return true;
-  return (
-    v.lat >= bbox.minLat && v.lat <= bbox.maxLat && v.lon >= bbox.minLon && v.lon <= bbox.maxLon
-  );
+  return bbox === null || inBox(v.lon, v.lat, bbox);
 }
 
 const EARTH_KM = 6371;
@@ -301,6 +300,8 @@ export interface VolcanoStore {
   attention: ComputedRef<Attention[]>;
   rankOf(number: number): number;
   setRegion(r: ApiRegion | null): void;
+  /** The volcanoes a reader's region was narrowed to (GVP numbers), or null for all in the box. */
+  setChosen(numbers: readonly number[] | null): void;
   setFilter(f: VolcanoFilter): void;
   select(number: number | null): void;
   /** Loads the reference files once and the live state; safe to call repeatedly. */
@@ -359,9 +360,11 @@ export function createVolcanoStore(api: ApiClient, now: () => Date): VolcanoStor
   const rankOf = (number: number): number =>
     Math.max(0, ...(statusesOf.value.get(number) ?? []).map(statusRank));
 
+  const chosen = shallowRef<ReadonlySet<number> | null>(null);
   const inRegion = computed(() => {
     const bbox = region.value?.bbox ?? null;
-    return volcanoes.value.filter((v) => inBBox(v, bbox));
+    const only = chosen.value;
+    return volcanoes.value.filter((v) => inBBox(v, bbox) && (only === null || only.has(v.number)));
   });
   const filtered = computed(() => {
     const f = filter.value;
@@ -492,6 +495,9 @@ export function createVolcanoStore(api: ApiClient, now: () => Date): VolcanoStor
     rankOf,
     setRegion(r) {
       region.value = r;
+    },
+    setChosen(numbers) {
+      chosen.value = numbers === null ? null : new Set(numbers);
     },
     setFilter(f) {
       filter.value = f;

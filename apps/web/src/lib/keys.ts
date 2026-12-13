@@ -7,6 +7,7 @@ import type { EventFilter } from "./filters.js";
 import type { Zone } from "./format.js";
 import type { Mark, MarksStore } from "./marks.js";
 import type { MyRegionsStore } from "./my-regions.js";
+import type { RegionDraft } from "./region-draft.js";
 import type { NoticeStore } from "./notice.js";
 import type { PinsStore } from "./pins.js";
 import type { Section } from "./section.js";
@@ -32,6 +33,8 @@ export const SETTINGS: InjectionKey<SettingsStore> = Symbol("settings");
 export const PINS: InjectionKey<PinsStore> = Symbol("pins");
 /** The reader's own regions, saved in this browser only. */
 export const MY_REGIONS: InjectionKey<MyRegionsStore> = Symbol("myRegions");
+/** The box being drawn while the region form is open; the map draws and edits it. */
+export const REGION_DRAFT: InjectionKey<RegionDraft> = Symbol("regionDraft");
 /** The one-line app notice; `post` from anywhere, rendered once by `App.vue`. */
 export const NOTICE: InjectionKey<NoticeStore> = Symbol("notice");
 /** The cross-section line in the route (`?section=`), or null. */

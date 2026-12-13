@@ -161,8 +161,16 @@ describe("conversions and files", () => {
 
   it("drafts a new region over the given box, or a default one", () => {
     const box = { minLon: 1, minLat: 2, maxLon: 3, maxLat: 4 };
-    expect(newDraft(box)).toEqual(myRegion({ name: "", bbox: box }));
-    expect(newDraft(null).bbox).toEqual({ minLon: -125, minLat: 32, maxLon: -114, maxLat: 42 });
+    expect(newDraft(box, 150)).toEqual(myRegion({ name: "", bbox: box }));
+    // On the global map, a box in the middle of the view, where the open form leaves it visible.
+    expect(newDraft(null, 150).bbox).toEqual({ minLon: 140, minLat: 25, maxLon: 160, maxLat: 45 });
+    expect(newDraft(null, 175).bbox).toMatchObject({ minLon: 165, maxLon: -175 });
+    expect(newDraft(null, -175).bbox).toEqual({
+      minLon: 175,
+      minLat: 25,
+      maxLon: -165,
+      maxLat: 45,
+    });
   });
 
   it("copies a region deeply, sharing nothing with the original", () => {

@@ -87,6 +87,10 @@ describe("classification", () => {
     expect(inBBox(volcano({ lat: 46.2, lon: -122.18 }), WC.bbox)).toBe(true);
     expect(inBBox(volcano({ lat: 19.4, lon: -155.3 }), WC.bbox)).toBe(false);
     expect(inBBox(volcano(), null)).toBe(true);
+    // A box across 180° holds both sides of it.
+    const kermadec = { minLon: 170, minLat: -40, maxLon: -170, maxLat: -14 };
+    expect(inBBox(volcano({ lat: -37.5, lon: 177.2 }), kermadec)).toBe(true);
+    expect(inBBox(volcano({ lat: -20.5, lon: -175.4 }), kermadec)).toBe(true);
     expect(Math.round(distanceKm(37.7749, -122.4194, 34.0522, -118.2437))).toBe(559);
     expect(eruptionStart(eruption())).toBe("2022-11-27");
     expect(eruptionStart(eruption({ startDay: null }))).toBe("2022-11");
@@ -170,6 +174,11 @@ describe("createVolcanoStore", () => {
     store.setRegion(WC);
     expect(store.inRegion.value.map((v) => v.name)).toEqual(["St. Helens", "Clear Lake"]);
     expect(store.summary.value.continuingInView).toBe(0);
+    // #13 #14 the reader's picks narrow the region; picks outside the box stay out.
+    store.setChosen([323010, 332010]);
+    expect(store.inRegion.value.map((v) => v.name)).toEqual(["Clear Lake"]);
+    store.setChosen(null);
+    expect(store.inRegion.value).toHaveLength(2);
     store.setRegion(null);
     store.setFilter({ ...EMPTY_VOLCANO_FILTER, age: "recent" });
     expect(store.filtered.value).toHaveLength(4);

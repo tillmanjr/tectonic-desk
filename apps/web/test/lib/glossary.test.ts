@@ -27,6 +27,11 @@ describe("the glossary", () => {
     expect(GLOSSARY_LIST.length).toBeGreaterThan(80);
   });
 
+  it("#32 defines your own regions and the near-fault filter, pointing at their deep dive", () => {
+    expect(termById("my-region")).toMatchObject({ area: "desk", dive: "refine-my-regions" });
+    expect(termById("near-fault")?.long).toContain("dip");
+  });
+
   it("lists A to Z by term, and files each under its first letter", () => {
     const terms = GLOSSARY_LIST.map((e) => e.term.toLowerCase());
     expect(terms).toEqual([...terms].sort((a, b) => a.localeCompare(b)));

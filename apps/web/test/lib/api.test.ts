@@ -14,6 +14,10 @@ describe("createApiClient", () => {
     const fetchFn = vi.fn().mockResolvedValue(response(200, { ok: 1 }));
     const api = createApiClient(fetchFn);
     await api.regions();
+    await api.coverage();
+    expect(fetchFn.mock.calls.at(-1)?.[0]).toBe("/api/catalog/coverage");
+    fetchFn.mockClear();
+    await api.regions();
     await api.events({ since: "2026-10-06T00:00:00.000Z", minMag: 4.5, limit: 2000 });
     await api.events({ since: "2026-10-01", until: "2026-10-02", bbox: "-136,27,-104,53" });
     await api.summary({ since: "2026-10-01", until: "2026-10-02", minMag: 4.5 });

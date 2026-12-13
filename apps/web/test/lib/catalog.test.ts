@@ -128,6 +128,36 @@ describe("createCatalog", () => {
     c.setMine([]);
     expect(c.region.value).toBeNull();
   });
+  it("#24 narrows the live and range lists to a scope, and counts the window from it", async () => {
+    const api = fakeApi({
+      events: vi.fn().mockResolvedValue({
+        events: [event({ id: "a" }), event({ id: "b" })],
+        count: 2,
+        truncated: false,
+        query: {},
+      }),
+      summary: vi.fn().mockResolvedValue({ by: "day", bins: [] }),
+    });
+    const c = createCatalog(api, now);
+    await c.init();
+    await c.setRegion("wc");
+    const scope = {
+      label: "near 1 fault · 10 km",
+      faultIds: ["55-c"],
+      keep: (e: { id: string }) => e.id === "a",
+    };
+    c.setScope(scope);
+    expect(c.scope.value).toBe(scope);
+    expect(c.events.value.map((e) => e.id)).toEqual(["a"]);
+    c.setRange(win);
+    await flush();
+    expect(c.windowEvents.value.map((e) => e.id)).toEqual(["a"]);
+    expect(c.windowTotal.value).toBe(1);
+    c.setScope(null);
+    expect(c.events.value.map((e) => e.id)).toEqual(["a", "b"]);
+    expect(c.windowEvents.value.map((e) => e.id)).toEqual(["a", "b"]);
+    expect(c.windowTotal.value).toBe(0);
+  });
   it("filters the list and raises the floor with the magnitude minimum", async () => {
     const api = fakeApi({
       events: vi.fn().mockResolvedValue({

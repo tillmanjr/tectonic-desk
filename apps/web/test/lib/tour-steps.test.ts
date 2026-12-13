@@ -31,6 +31,18 @@ async function run(tour: Tour, id: string, ctx: StepContext): Promise<void> {
   await s.leave?.(ctx);
 }
 
+describe("custom regions in the tours (#32)", () => {
+  it("files a deep dive under Refine that is candid about the fault distance", () => {
+    const dive = DEEP_DIVES.find((t) => t.id === "refine-my-regions");
+    expect(dive?.deep?.area).toBe("Refine");
+    expect(dive?.pageFor("space")).toBe("earthquakes");
+    const text = dive?.steps.map((s) => s.body).join(" ") ?? "";
+    expect(text).toContain("this browser only");
+    expect(text).toContain("ignores dip");
+    expect(ORIENTATION.steps.find((s) => s.id === "regions")?.body).toContain("＋");
+  });
+});
+
 describe("tour content", () => {
   it("gives every step a unique id, a title and text, and runs the map tour off the Space page", () => {
     for (const t of TOURS) {

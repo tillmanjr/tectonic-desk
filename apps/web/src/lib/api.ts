@@ -5,6 +5,7 @@ import type {
   ApiEventList,
   ApiEventSummary,
   ApiRegion,
+  ApiCoverage,
   ApiStatus,
   ApiVolcanoChanges,
   ApiVolcanoDetail,
@@ -43,6 +44,8 @@ export type GeoName = "plates" | "wc-land" | "wc-states" | "wc-qfaults" | "volca
 /** Function-typed properties (not methods) so tests can reference the spies unbound. */
 export interface ApiClient {
   regions: () => Promise<ApiRegion[]>;
+  /** The backfilled spans: how far back the catalogue is complete, by floor and box. */
+  coverage: () => Promise<ApiCoverage>;
   events: (query: EventsQuery) => Promise<ApiEventList>;
   summary: (query: EventsFilterQuery) => Promise<ApiEventSummary>;
   grid: (query: GridQuery) => Promise<ApiEventGrid>;
@@ -120,6 +123,7 @@ export function createApiClient(fetchFn: FetchLike, base = "/api"): ApiClient {
   const get = <T>(path: string): Promise<T> => getUrl(base + path);
   return {
     regions: () => get("/regions"),
+    coverage: () => get("/catalog/coverage"),
     events: (query) => get(`/events?${toParams(query)}`),
     summary: (query) => get(`/events/summary?${toParams(query)}`),
     grid: (query) => get(`/events/grid?${toParams(query)}`),

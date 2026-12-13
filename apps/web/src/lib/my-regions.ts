@@ -67,11 +67,22 @@ export const CONIC_MAX_DEG = 60;
 export const projectionNameFor = (b: BBox): "conic conformal" | "Natural Earth" =>
   Math.max(lonSpan(b), b.maxLat - b.minLat) > CONIC_MAX_DEG ? "Natural Earth" : "conic conformal";
 
-const DEFAULT_BOX: BBox = { minLon: -125, minLat: 32, maxLon: -114, maxLat: 42 };
-/** A new region with the defaults (M2.5+ · 30 d, everything), over `bbox` when the view has one. */
-export const newDraft = (bbox: BBox | null): MyRegionDraft => ({
+/** Wraps a longitude into −180…180. */
+const wrapLon = (lon: number): number => (lon > 180 ? lon - 360 : lon < -180 ? lon + 360 : lon);
+/** A 20° box at mid-northern latitudes on the global map's centre meridian: in view beside the form. */
+const boxAround = (centre: number): BBox => ({
+  minLon: wrapLon(centre - 10),
+  minLat: 25,
+  maxLon: wrapLon(centre + 10),
+  maxLat: 45,
+});
+/**
+ * A new region with the defaults (M2.5+ · 30 d, everything), over `bbox` when the view has one,
+ * else in the middle of the global map centred on `centre`.
+ */
+export const newDraft = (bbox: BBox | null, centre: number): MyRegionDraft => ({
   name: "",
-  bbox: bbox ?? DEFAULT_BOX,
+  bbox: bbox ?? boxAround(centre),
   content: "everything",
   minMag: 2.5,
   days: 30,

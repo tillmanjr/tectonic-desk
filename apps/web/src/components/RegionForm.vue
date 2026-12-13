@@ -1,14 +1,28 @@
 <script setup lang="ts">
 import {
+  boxesOverlap,
+  inBox,
   lonSpan,
   myRegionErrors,
   showsEarthquakes,
+  showsVolcanoes,
+  type BBox,
+  type FaultChoice,
   type MyRegion,
   type MyRegionDraft,
   type MyRegionErrors,
   type RegionContent,
+  type VolcanoChoice,
 } from "@tectonic/shared";
-import { computed, ref } from "vue";
+import { computed, onUnmounted, ref, shallowRef, watch } from "vue";
+import {
+  FAULT_DATA_BOX,
+  faultLabel,
+  faultsInBox,
+  loadFaultFeatures,
+  type FaultFeature,
+} from "../lib/faults.js";
+import { API, REGION_DRAFT, useInjected, VOLCANOES } from "../lib/keys.js";
 import { projectionNameFor } from "../lib/my-regions.js";
 import ConfirmButton from "./ConfirmButton.vue";
 import RegionsIO from "./RegionsIO.vue";
@@ -35,6 +49,13 @@ const mag = ref(text(props.initial.minMag));
 const days = ref(text(props.initial.days));
 const content = ref<RegionContent>(props.initial.content);
 const errors = ref<MyRegionErrors>({});
+const f0 = props.initial.faults;
+const fmode = ref<FaultChoice["mode"]>(f0.mode);
+const faultIds = ref<string[]>(f0.mode === "near" ? [...f0.ids] : []);
+const km = ref(text(f0.mode === "near" ? f0.km : 10));
+const v0 = props.initial.volcanoes;
+const vmode = ref<VolcanoChoice["mode"]>(v0.mode);
+const volcanoIds = ref<number[]>(v0.mode === "chosen" ? [...v0.ids] : []);
 
 const num = (v: string): number => (v.trim() === "" ? Number.NaN : Number(v));
 const draft = computed<MyRegion | MyRegionDraft>(() => ({
@@ -44,7 +65,47 @@ const draft = computed<MyRegion | MyRegionDraft>(() => ({
   content: content.value,
   minMag: num(mag.value),
   days: num(days.value),
+  faults:
+    fmode.value === "near"
+      ? { mode: "near", ids: faultIds.value, km: num(km.value) }
+      : { mode: "all" },
+  volcanoes: vmode.value === "chosen" ? { mode: "chosen", ids: volcanoIds.value } : { mode: "all" },
 }));
+/** The box as typed when it can be drawn: every edge a number, some width and some height. */
+const drawable = computed<BBox | null>(() => {
+  const b = draft.value.bbox;
+  const finite = [b.minLon, b.minLat, b.maxLon, b.maxLat].every(Number.isFinite);
+  return finite && b.minLon !== b.maxLon && b.minLat < b.maxLat ? b : null;
+});
+// The map shows and edits the same box: typing redraws it, drawing refills the fields.
+const shared = useInjected(REGION_DRAFT);
+const sameBox = (a: BBox, b: BBox | null): boolean =>
+  b !== null &&
+  a.minLon === b.minLon &&
+  a.minLat === b.minLat &&
+  a.maxLon === b.maxLon &&
+  a.maxLat === b.maxLat;
+/** The last complete box, so the pickers hold still while an edge is half-typed. */
+const lastBox = shallowRef<BBox>(props.initial.bbox);
+watch(
+  drawable,
+  (b) => {
+    if (b === null) return;
+    lastBox.value = b;
+    shared.set(b);
+  },
+  { immediate: true },
+);
+watch(shared.box, (b) => {
+  if (b === null || sameBox(b, drawable.value)) return;
+  w.value = text(b.minLon);
+  s.value = text(b.minLat);
+  e.value = text(b.maxLon);
+  n.value = text(b.maxLat);
+});
+onUnmounted(() => {
+  shared.set(null);
+});
 /** "20.0° × 26.0° · crosses 180° · map: conic conformal", or nothing while the box is incomplete. */
 const size = computed(() => {
   const b = draft.value.bbox;
@@ -67,6 +128,73 @@ const pages = computed(() =>
       ? "Its tab appears on Earthquakes and Active Earth."
       : "Its tab appears on Volcanoes and Active Earth.",
 );
+// Fault picking: only where the box reaches the West Coast trace file (#10, #11).
+const api = useInjected(API);
+const allFaults = shallowRef<FaultFeature[]>([]);
+const faultsFailed = ref(false);
+const canPickFaults = computed(() => boxesOverlap(lastBox.value, FAULT_DATA_BOX));
+watch(
+  () => canPickFaults.value && fmode.value === "near",
+  (want) => {
+    if (!want || allFaults.value.length > 0) return;
+    loadFaultFeatures(api)
+      .then((list) => {
+        allFaults.value = list;
+      })
+      .catch(() => {
+        faultsFailed.value = true;
+      });
+  },
+  { immediate: true },
+);
+const faultQuery = ref("");
+/** The traces in the box, plus any already chosen, matched by name and sorted. */
+const faultChoices = computed(() => {
+  const inside = faultsInBox(allFaults.value, lastBox.value);
+  const chosen = allFaults.value.filter((f) => faultIds.value.includes(f.properties.id));
+  const q = faultQuery.value.trim().toLowerCase();
+  // The file splits a section into one piece per age and certainty class; list each section once.
+  const rows = new Map<string, { label: string; ids: string[]; sense: string | null }>();
+  for (const f of new Set([...inside, ...chosen])) {
+    const label = faultLabel(f.properties);
+    const row = rows.get(label);
+    if (row === undefined) {
+      rows.set(label, { label, ids: [f.properties.id], sense: f.properties.sense });
+    } else row.ids.push(f.properties.id);
+  }
+  return [...rows.values()]
+    .filter((r) => r.label.toLowerCase().includes(q))
+    .sort((a, b) => a.label.localeCompare(b.label));
+});
+function toggleFault(ids: readonly string[], on: boolean): void {
+  const rest = faultIds.value.filter((x) => !ids.includes(x));
+  faultIds.value = on ? [...rest, ...ids] : rest;
+}
+
+// Volcano picking: the Holocene volcanoes in the box, and picks the box has since left (#13, #14).
+const volcStore = useInjected(VOLCANOES);
+watch(
+  () => showsVolcanoes(content.value) && vmode.value === "chosen",
+  (want) => {
+    if (want) void volcStore.load();
+  },
+  { immediate: true },
+);
+const volcanoQuery = ref("");
+const volcanoChoices = computed(() => {
+  const b = lastBox.value;
+  const q = volcanoQuery.value.trim().toLowerCase();
+  return volcStore.volcanoes.value
+    .map((v) => ({ v, inside: inBox(v.lon, v.lat, b) }))
+    .filter(({ v, inside }) => inside || volcanoIds.value.includes(v.number))
+    .filter(({ v }) => v.name.toLowerCase().includes(q))
+    .sort((a, b) => a.v.name.localeCompare(b.v.name));
+});
+function toggleVolcano(n: number, on: boolean): void {
+  volcanoIds.value = on ? [...volcanoIds.value, n] : volcanoIds.value.filter((x) => x !== n);
+}
+const checked = (ev: Event): boolean => ev.target instanceof HTMLInputElement && ev.target.checked;
+
 const bad = (k: keyof MyRegionErrors): string => (errors.value[k] === undefined ? "" : "bad");
 const messages = computed(() => Object.values(errors.value));
 
@@ -141,7 +269,111 @@ function remove(id: string): void {
         <span>Window, days</span>
         <input id="rf-days" v-model="days" type="text" inputmode="numeric" :class="bad('days')" />
       </label>
+      <p class="hint span2">
+        The map, table and charts open on this window. The live feed is M2.5+ worldwide; a lower
+        floor adds events only where the catalogue was backfilled below it.
+      </p>
     </div>
+    <fieldset v-if="showsEarthquakes(content)" class="picker faultpick">
+      <legend>Earthquakes</legend>
+      <template v-if="canPickFaults">
+        <div class="seg">
+          <button
+            type="button"
+            data-fmode="all"
+            :aria-pressed="fmode === 'all'"
+            @click="fmode = 'all'"
+          >
+            All in the box
+          </button>
+          <button
+            type="button"
+            data-fmode="near"
+            :aria-pressed="fmode === 'near'"
+            @click="fmode = 'near'"
+          >
+            Near chosen faults
+          </button>
+        </div>
+        <template v-if="fmode === 'near'">
+          <label class="inline"
+            >Within
+            <input id="rf-km" v-model="km" type="text" inputmode="decimal" :class="bad('km')" />
+            km of the trace</label
+          >
+          <input
+            id="rf-fq"
+            v-model="faultQuery"
+            type="search"
+            placeholder="Search faults"
+            aria-label="Search faults"
+          />
+          <p v-if="faultsFailed" class="hint">The fault traces could not be loaded.</p>
+          <div class="pick-list faultlist" :class="{ bad: bad('faults') !== '' }">
+            <label v-for="f in faultChoices" :key="f.label">
+              <input
+                type="checkbox"
+                :data-fault="f.ids[0]"
+                :checked="f.ids.every((id) => faultIds.includes(id))"
+                @change="toggleFault(f.ids, checked($event))"
+              />
+              <span class="fname">{{ f.label }}</span>
+              <small>{{ f.sense ?? "" }}</small>
+            </label>
+          </div>
+          <p class="hint">
+            Distance is from the epicentre to the mapped surface trace and ignores dip, so deeper
+            events on a dipping fault can fall outside it.
+          </p>
+        </template>
+      </template>
+      <p v-else class="hint faultnote">
+        All earthquakes in the box. Choosing faults covers the West Coast US fault data only for
+        now.
+      </p>
+    </fieldset>
+    <fieldset v-if="showsVolcanoes(content)" class="picker volcpick">
+      <legend>Volcanoes</legend>
+      <div class="seg">
+        <button
+          type="button"
+          data-vmode="all"
+          :aria-pressed="vmode === 'all'"
+          @click="vmode = 'all'"
+        >
+          All in the box
+        </button>
+        <button
+          type="button"
+          data-vmode="chosen"
+          :aria-pressed="vmode === 'chosen'"
+          @click="vmode = 'chosen'"
+        >
+          Chosen volcanoes
+        </button>
+      </div>
+      <template v-if="vmode === 'chosen'">
+        <input
+          id="rf-vq"
+          v-model="volcanoQuery"
+          type="search"
+          placeholder="Search volcanoes"
+          aria-label="Search volcanoes"
+        />
+        <div class="pick-list volclist" :class="{ bad: bad('volcanoes') !== '' }">
+          <label v-for="c in volcanoChoices" :key="c.v.number" :class="{ out: !c.inside }">
+            <input
+              type="checkbox"
+              :data-volcano="c.v.number"
+              :checked="volcanoIds.includes(c.v.number)"
+              @change="toggleVolcano(c.v.number, checked($event))"
+            />
+            <span class="vname">{{ c.v.name }}</span>
+            <small>{{ c.inside ? c.v.country : "outside the box · not shown" }}</small>
+          </label>
+        </div>
+      </template>
+    </fieldset>
     <ul v-if="messages.length > 0" class="errs" role="alert">
       <li v-for="m in messages" :key="m" class="err">{{ m }}</li>
     </ul>

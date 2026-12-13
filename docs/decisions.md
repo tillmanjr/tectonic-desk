@@ -94,3 +94,11 @@ The defaults (Vite 5173, API 3000, Postgres 5433, local prod stack 8080) broke t
 | 4713 | the local `prod` profile stack                                   |
 
 Container-internal ports stay as they are, so production is unchanged. Each existing local `.env` and the running Postgres container need a one-time update.
+
+## D-017 · 2026-12-12 · Readers' own regions live in the browser; their window opens the map
+
+Readers can define regions of their own (design: `docs/superpowers/specs/2026-12-12-custom-regions-design.md`). They are kept in `localStorage` with export and import, and the form, status line and tour all say they are saved on this device only. Server storage waits for sign-in.
+
+A custom region's window becomes the Refine bar's default range, so the map, table and charts open on it. The presets keep the 30-day default; their own `days` still set only the summary tiles. The user chose this on 2026-12-12 over two alternatives: applying a region's window to the presets too (Global would open on 7 days), or calling the field a summary window.
+
+The near-fault filter measures from the epicentre to the mapped surface trace and ignores dip. The user accepted this for the first release, and the manual and glossary say so. Fault picking covers the West Coast US file only; whether to bring in a global active-fault source is a later review.

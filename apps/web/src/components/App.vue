@@ -29,6 +29,7 @@ import {
   parseFilter,
   rangeInstants,
   resolveDates,
+  defaultDaysFor,
   type EventFilter,
 } from "../lib/filters.js";
 import type { Zone } from "../lib/format.js";
@@ -41,6 +42,7 @@ import {
   MARKS_NAV,
   MY_REGIONS,
   NOTICE,
+  REGION_DRAFT,
   SECTION,
   CENTRE,
   SET_CENTRE,
@@ -75,6 +77,9 @@ import {
 } from "../lib/my-regions.js";
 import { isMyRegionId, type MyRegion, type MyRegionDraft } from "@tectonic/shared";
 import { createNotice } from "../lib/notice.js";
+import { createRegionDraft } from "../lib/region-draft.js";
+import { faultLabel, loadFaultFeatures } from "../lib/faults.js";
+import { nearFaults } from "../lib/near-faults.js";
 import { centreQuery, parseCentre } from "../lib/centre.js";
 import { parseSection, sectionQuery, type Section } from "../lib/section.js";
 import { createPins } from "../lib/pins.js";
@@ -125,6 +130,7 @@ provide(SETTINGS, settings);
 provide(MARKS, marks);
 provide(PINS, pins);
 provide(MY_REGIONS, myRegions);
+provide(REGION_DRAFT, createRegionDraft());
 provide(NOTICE, notice);
 provide(CATALOG, catalog);
 provide(STATUS, status);
@@ -212,7 +218,10 @@ const routeFilter = computed(() =>
 );
 /** The window the route asks for: explicit dates, else the default trailing days up to today. */
 const routeRange = computed(() =>
-  rangeInstants(resolveDates(routeFilter.value, clock.now.value, zone.value), zone.value),
+  rangeInstants(
+    resolveDates(routeFilter.value, clock.now.value, zone.value, defaultDaysFor(region.value)),
+    zone.value,
+  ),
 );
 const routeVolcanoFilter = computed(() => parseVolcanoFilter(route.query));
 const routeSpaceRange = computed(() => parseSpaceRange(route.query));
@@ -453,10 +462,42 @@ watch(
   { immediate: true },
 );
 
+/**
+ * What the active reader's region narrows the lists to: its chosen volcanoes, and quakes within
+ * its distance of its chosen faults (the traces load once, on first need).
+ */
+let scopeSeq = 0;
+async function applyMyScope(): Promise<void> {
+  const token = ++scopeSeq;
+  const r = myRegions.find(region.value?.id ?? "");
+  volcanoes.setChosen(r?.volcanoes.mode === "chosen" ? r.volcanoes.ids : null);
+  const f = r?.faults ?? { mode: "all" };
+  if (f.mode === "all") {
+    catalog.setScope(null);
+    return;
+  }
+  try {
+    const traces = (await loadFaultFeatures(api)).filter((t) => f.ids.includes(t.properties.id));
+    if (token !== scopeSeq) return;
+    const near = nearFaults(traces, f.km);
+    // Sections, as the form lists them; the file splits one into pieces by style class.
+    const n = new Set(traces.map((t) => faultLabel(t.properties))).size;
+    catalog.setScope({
+      label: `near ${String(n)} fault${n === 1 ? "" : "s"} · ${String(f.km)} km`,
+      faultIds: f.ids,
+      keep: (e) => near(e.longitude, e.latitude),
+    });
+  } catch (e) {
+    console.error("fault traces failed to load", e);
+    catalog.setScope(null);
+  }
+}
+watch([region, myRegions.list], () => void applyMyScope(), { immediate: true });
+
 /** The region form's starting point while it is open: a new draft, or a copy of one being edited. */
 const editingRegion = ref<MyRegion | MyRegionDraft | null>(null);
 function createRegion(): void {
-  editingRegion.value = newDraft(region.value?.bbox ?? null);
+  editingRegion.value = newDraft(region.value?.bbox ?? null, routeCentre.value);
 }
 function editRegion(id: string): void {
   const r = myRegions.find(id);

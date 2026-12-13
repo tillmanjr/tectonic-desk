@@ -4694,6 +4694,9 @@ table.matrix {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+.regionform .row2 .span2 {
+  grid-column: 1 / -1;
+}
 .regionform .errs {
   margin: 0;
   padding-left: 18px;
@@ -4725,5 +4728,102 @@ table.matrix {
   }
   .tabs .regionmenu .pin:not(:disabled):hover {
     border-color: var(--mine);
+  }
+}
+/* The region form's fault and volcano pickers: a choice, then a searchable checklist. */
+.regionform .picker {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.regionform .picker legend {
+  padding: 0 4px;
+}
+.regionform .inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.regionform .inline input {
+  width: 72px;
+}
+.regionform .pick-list {
+  max-height: 220px;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+.regionform .pick-list.bad {
+  border-top-color: var(--sev-red);
+}
+.regionform .pick-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 4px 2px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.regionform .pick-list input {
+  width: 18px;
+  min-height: 0;
+  height: 18px;
+  flex: none;
+  accent-color: var(--mine);
+}
+.regionform .pick-list small {
+  margin-left: auto;
+  font: 11px var(--f-data);
+  color: var(--muted);
+  text-align: right;
+}
+.regionform .pick-list label.out small {
+  color: var(--sev-orange);
+}
+.stats .scope {
+  color: var(--mine);
+}
+@media (hover: hover) {
+  .regionform .pick-list label:hover {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+}
+/* The saved box of a reader's region, faint; the box being drawn, dashed, over a pad that takes the drag. */
+.map .regionbox {
+  fill: none;
+  stroke: var(--mine);
+  stroke-opacity: 0.55;
+  pointer-events: none;
+}
+.draftbox .drawpad {
+  fill: transparent;
+  cursor: crosshair;
+  touch-action: none;
+}
+.draftbox .dbox {
+  fill: color-mix(in srgb, var(--mine) 12%, transparent);
+  stroke: var(--mine);
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+}
+.draftbox .handle {
+  fill: var(--panel);
+  stroke: var(--mine);
+  pointer-events: none;
+}
+.draftbox .hhit {
+  fill: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+.draftbox .hhit:active {
+  cursor: grabbing;
+}
+@media (hover: hover) {
+  .draftbox .dhandle:hover .handle {
+    fill: var(--mine);
   }
 }

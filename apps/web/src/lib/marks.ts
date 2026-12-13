@@ -56,6 +56,10 @@ export interface MergeReport {
   members: number;
 }
 
+/** The thumbnail schematic for a mark made in a view: the West Coast's for that view, else the world. */
+export const thumbFrameFor = (r: { id: string } | null): ThumbFrame =>
+  r !== null && r.id === "wc" ? "wc" : "world";
+
 export const MARKS_KEY = "tectonic.marks";
 export const ALL_GROUP = "all";
 /** Every word the feature shows, in one place, so a better term is a one-line change. */
