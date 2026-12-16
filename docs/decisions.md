@@ -119,6 +119,12 @@ Backlog item 4. An hourly job re-reads every range recorded in `catalog_windows`
 
 A re-read counts stored events of its range that ComCat no longer returns, with sample ids in the run detail, and deletes nothing. Deleting needs rules for overlapping ranges first, and the counts will show whether it matters. Due-ness comes from the store, not from timers, so deploys neither skip nor repeat work. Design: `docs/superpowers/specs/2026-12-15-scheduled-reread-design.md`.
 
+## D-021 · 2026-12-15 · Fixed depths: ComCat's depth type where known, the conventional values otherwise
+
+Backlog item 5. ComCat records how a depth was found as `depth-type` on the preferred origin product (operator assigned, from location, from waveform modeling, constrained by depth phases). Samples taken on 2026-12-15 showed the exact-value rule is wrong in both directions: usp00043jd is operator assigned at 5.1 km, and ISC-GEM's 35 km depths are computed. The field is only in per-event detail documents: QuakeML queries carry no depth type, and CSV's `depthError` is empty for PDE events.
+
+The user chose a hybrid on 2026-12-15. A stored depth type decides. Without one, a depth of exactly 0, 5, 10, 15, 33 or 35 km counts as conventional and probably fixed. The detail pass stores the type for the events it already fetches, the event panel looks it up on demand, and a revision that moves the depth clears it. The user rejected fetching the detail of every round-depth event: hundreds of thousands of requests, and it would still miss fixed depths at odd values. They also rejected the rule alone. Fixed and probably fixed depths are drawn hollow, with a dashed ring round a beachball, and the legend row shows only while one is plotted. Design: `docs/superpowers/specs/2026-12-15-fixed-depths-design.md`.
+
 ## D-022 · 2026-12-15 · The depth range narrows a window's aggregates too
 
 Backlog item 7. The refine bar's depth range used to narrow only the loaded list. The summary and grid queries ignored it, so on a loaded window the overview bars and Density shading counted every depth. The user chose on 2026-12-15 to make the three agree. `/api/events`, `/summary`, `/grid` and `/count` take inclusive `minDepth`/`maxDepth`, and the web sends them with a window's loads and reloads the window when they change. The preset view loads its list unchanged and still narrows depth in the browser; the magnitude ceiling stays browser-side. This supersedes the phase-2 history design's statement that the depth bounds stay browser-side.

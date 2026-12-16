@@ -99,6 +99,7 @@ export function toApiEvent(e: StoredEvent, mechanisms: StoredMechanism[]): ApiEv
     tsunami: e.tsunami,
     eventType: e.eventType,
     types: e.types,
+    depthType: e.depthType,
     mechanisms: mechanisms.map(toApiMechanism),
   };
 }

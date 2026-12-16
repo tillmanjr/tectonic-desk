@@ -15,6 +15,7 @@ const stored = {
   firstSeen: new Date("2026-10-12T05:00:00Z"),
   lastSeen: new Date("2026-10-12T06:00:00Z"),
   detailCheckedUpdated: null,
+  depthType: "operator assigned",
 };
 const mech = { ...makeMechanism(), id: 7 };
 
@@ -41,6 +42,7 @@ describe("serializers", () => {
       time: "2026-10-12T04:38:12.859Z",
       updated: "2026-10-12T06:00:00.000Z",
       types: ["origin", "phase-data"],
+      depthType: "operator assigned",
       mechanisms: [{ id: 7 }],
     });
   });

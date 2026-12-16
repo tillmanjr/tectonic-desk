@@ -29,6 +29,7 @@ const app = buildApp({
   sunMovies: createSunMovieCache({
     client: createHelioviewerClient({ userAgent: config.USGS_USER_AGENT }),
   }),
+  usgs,
   shakemaps: createShakeMapCache({ usgs }),
   rateLimit: { max: config.RATE_LIMIT_MAX, windowMs: config.RATE_LIMIT_WINDOW_MS },
   trustProxy: config.TRUST_PROXY,

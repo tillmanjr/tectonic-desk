@@ -45,6 +45,24 @@ describe("MapEvents", () => {
     await w.find("g.bb").trigger("mouseleave");
     expect(ev.emitted("leave")).toHaveLength(2);
   });
+  it("F11: rings a fixed-depth beachball with a dashed circle in its depth colour", async () => {
+    stubCanvas();
+    const ctx = await makeContext();
+    const fixed = { ...withMech, id: "fixed", depthKm: 10, depthType: "operator assigned" };
+    const w = mountWith(MapEvents, ctx, {
+      frame: frameFor(GLOBAL),
+      events: [fixed, withMech],
+      k: 1,
+      selectedId: null,
+      showMech: true,
+      minMag: 4.5,
+    });
+    const rings = w.findAll("circle.fixedring");
+    expect(rings).toHaveLength(1);
+    expect(rings[0]?.attributes("stroke-dasharray")).toBe("3 2");
+    expect(rings[0]?.attributes("style")).toContain("var(--shallow)");
+  });
+
   it("keeps markers at least the tappable floor when one is set", async () => {
     stubCanvas();
     const ctx = await makeContext();

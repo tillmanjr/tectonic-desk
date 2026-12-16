@@ -35,7 +35,7 @@ export const QUAKE_ORIGIN: Tour = {
     {
       id: "origin",
       title: "Origin",
-      body: "The origin time to the second in the zone in force, then in the other zone with how long ago; the epicentre in decimal degrees; the hypocentral depth with its class (shallow under 70 km, intermediate to 300 km, deep beyond); and the ComCat event id.",
+      body: "The origin time to the second in the zone in force, then in the other zone with how long ago; the epicentre in decimal degrees; the hypocentral depth with its class (shallow under 70 km, intermediate to 300 km, deep beyond) and how it was found: fixed by the operator, a conventional value that is probably fixed, or ComCat's own depth type; and the ComCat event id.",
       targets: ["detail.origin"],
       enter: petrolia,
     },

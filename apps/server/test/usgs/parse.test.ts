@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   featureToEvent,
+  originDepth,
   parseFeedFeatures,
   parseProducts,
   pickPreferred,
@@ -303,5 +304,62 @@ describe("parseProducts", () => {
     );
     expect(mechanisms).toEqual([]);
     expect(deleted).toEqual([]);
+  });
+});
+
+describe("originDepth (fixed depths design)", () => {
+  const origin = (over: Record<string, unknown>, props: Record<string, string>) => ({
+    source: "us",
+    code: "c",
+    status: "UPDATE",
+    updateTime: 1,
+    preferredWeight: 1,
+    ...over,
+    properties: props,
+  });
+  const withOrigins = (origins: unknown[], depth = 10): DetailDocument => ({
+    ...detailUs,
+    geometry: { coordinates: [0, 0, depth] },
+    properties: { ...detailUs.properties, products: { origin: origins } },
+  });
+
+  it("reads the type of the origin whose depth is the event's", () => {
+    expect(originDepth(detailUs)).toEqual({ depthKm: 10, depthType: "operator assigned" });
+    expect(originDepth(detailNc)).toEqual({ depthKm: 4.78, depthType: "from location" });
+    // The matching origin wins over a heavier one at another depth.
+    expect(
+      originDepth(
+        withOrigins([
+          origin({ preferredWeight: 9 }, { depth: "33", "depth-type": "operator assigned" }),
+          origin({ preferredWeight: 1 }, { depth: "10", "depth-type": "from location" }),
+        ]),
+      ).depthType,
+    ).toBe("from location");
+  });
+
+  it("skips deleted origins and falls back to the most preferred, then the latest", () => {
+    expect(
+      originDepth(
+        withOrigins([
+          origin({ status: "DELETE", preferredWeight: 9 }, { depth: "10", "depth-type": "x" }),
+          origin({ preferredWeight: 2, updateTime: 1 }, { "depth-type": "older" }),
+          origin({ preferredWeight: 2, updateTime: 5 }, { "depth-type": "from location" }),
+          origin({ preferredWeight: 1, updateTime: 9 }, { "depth-type": "lighter" }),
+          origin({ preferredWeight: undefined, updateTime: 9 }, { "depth-type": "unweighted" }),
+        ]),
+      ).depthType,
+    ).toBe("from location");
+  });
+
+  it("says none without a usable origin or depth type", () => {
+    const none = { depthKm: 10, depthType: "none" };
+    expect(originDepth(withOrigins([]))).toEqual(none);
+    expect(originDepth(withOrigins([{ bogus: true }]))).toEqual(none);
+    expect(originDepth(withOrigins([origin({}, { depth: "10" })]))).toEqual(none);
+    const bare = structuredClone(detailUs);
+    delete bare.properties.products;
+    expect(originDepth(bare)).toEqual(none);
+    const noDepth: DetailDocument = { ...detailUs, geometry: { coordinates: [0, 0] } };
+    expect(originDepth(noDepth)).toEqual({ depthKm: null, depthType: "operator assigned" });
   });
 });

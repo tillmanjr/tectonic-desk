@@ -31,6 +31,14 @@ export interface ApiEventDetail extends Omit<Json<StoredEvent>, "raw"> {
   usgs: Record<string, unknown>;
 }
 
+/**
+ * `GET /api/events/:id/depth-type`: the origin's depth type, `none` when ComCat gives none,
+ * null when ComCat's detail describes another depth than the stored one.
+ */
+export interface ApiDepthType {
+  depthType: string | null;
+}
+
 /** The filters applied to a request, after defaults. */
 export interface ApiEventFilter {
   since: string;

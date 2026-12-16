@@ -4,6 +4,7 @@ import MapDensity from "./MapDensity.vue";
 import MapEvents from "./MapEvents.vue";
 import MapShake from "./MapShake.vue";
 import MapShell from "./MapShell.vue";
+import FixedDepthLegendRow from "./FixedDepthLegendRow.vue";
 import ShakeLegendRow from "./ShakeLegendRow.vue";
 import ShakeToggle from "./ShakeToggle.vue";
 import {
@@ -19,6 +20,7 @@ import {
   useInjected,
   ZONE,
 } from "../lib/keys.js";
+import { isHollow } from "../lib/depth.js";
 import { useQuakeLayer, useShakeLayer } from "../lib/layers.js";
 import { vHint } from "../lib/hint.js";
 import { useMapView } from "../lib/mapview.js";
@@ -115,6 +117,7 @@ const shake = useShakeLayer({ api, catalog, mv });
       />
     </template>
     <template #legend>
+      <FixedDepthLegendRow v-if="!catalog.hideMarkers.value && q.shown.value.some(isHollow)" />
       <ShakeLegendRow v-if="shake.map.value !== null" :map="shake.map.value" />
     </template>
   </MapShell>
