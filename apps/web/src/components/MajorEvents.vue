@@ -50,7 +50,11 @@ const sevStyle = (alert: string | null): Record<string, string> | undefined =>
     :rows="props.rows"
     tour="quakes.cards"
   >
-    <p v-if="cards.length === 0" class="note">No events meet the threshold in this window.</p>
+    <!-- Until the list has loaded, the rows keep their place (layout reserve). -->
+    <template v-if="!catalog.eventsReady.value">
+      <div v-for="i in props.rows ?? 1" :key="i" class="phrow earthquakes" aria-hidden="true"></div>
+    </template>
+    <p v-else-if="cards.length === 0" class="note">No events meet the threshold in this window.</p>
     <button
       v-for="c in cards.slice(0, limit ?? cards.length)"
       :key="c.e.id"

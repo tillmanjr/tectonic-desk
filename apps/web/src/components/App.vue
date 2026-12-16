@@ -7,6 +7,7 @@ import EarthquakesPage from "./EarthquakesPage.vue";
 import HelpMenu from "./HelpMenu.vue";
 import ManualPage from "./ManualPage.vue";
 import MarksOverlay from "./MarksOverlay.vue";
+import PageSkeleton from "./PageSkeleton.vue";
 import PageSwitch from "./PageSwitch.vue";
 import RegionForm from "./RegionForm.vue";
 import RegionTabs from "./RegionTabs.vue";
@@ -153,6 +154,8 @@ provide(ZONE, zone);
 const page = computed(() => pageOf(route.meta.page));
 /** The Field manual stands outside the four pages; `page` still names one for the stores. */
 const inManual = computed(() => route.meta.manual === true);
+/** The reader's card rows, in the stored form `pageShell` reads, for the skeleton. */
+const shellSettings = computed(() => JSON.stringify({ cardRows: settings.current.value.cardRows }));
 
 /** Query keys that address the marks overlay; never part of a saved view. */
 const OVERLAY_KEYS = ["marks", "show"];
@@ -667,6 +670,7 @@ onUnmounted(() => {
       <VolcanoesPage v-else-if="page === 'volcanoes'" />
       <ActiveEarthPage v-else />
     </template>
+    <PageSkeleton v-else-if="error === null" :path="route.path" :stored="shellSettings" />
     <footer class="foot">
       <div class="credits">
         <p>
