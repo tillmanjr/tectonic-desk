@@ -16,6 +16,7 @@ export function rowToRevision(r: EventRevisionRow): EventRevision {
     latitude: r.latitude,
     longitude: r.longitude,
     depthKm: r.depthKm,
+    depthType: r.depthType,
     mag: r.mag,
     magType: r.magType,
     status: r.status,

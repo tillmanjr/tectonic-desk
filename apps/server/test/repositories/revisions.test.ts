@@ -1,6 +1,7 @@
-// Revision history (docs/superpowers/specs/2026-12-15-revision-history-design.md), R1-R3, R6, R7.
+// Revision history (docs/superpowers/specs/2026-12-15-revision-history-design.md), R1-R3, R6, R7, T1, T2, T5-T7.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { getEvent, upsertEvents } from "../../src/repositories/events.js";
+import { eventRevisions } from "../../src/db/schema.js";
+import { getEvent, storeDepthType, upsertEvents } from "../../src/repositories/events.js";
 import { listRevisions } from "../../src/repositories/revisions.js";
 import { makeEvent } from "../fixtures.js";
 import { dockerAvailable, startPostgres, type TestDb } from "../setup/postgres.js";
@@ -131,6 +132,70 @@ describe.skipIf(!docker)("revision history", () => {
       ]),
     );
     expect(rows).toHaveLength(4);
+  });
+
+  // Depth type in the history (snapshot only), T1, T2, T5-T7.
+  it("T1: keeps the depth type the event had when an update moves its depth", async () => {
+    const e = makeEvent({ id: "us10", depthKm: 33, updated: T });
+    await upsertEvents(t.db, [e]);
+    await storeDepthType(t.db, ["us10"], "operator assigned", 33);
+    await upsertEvents(t.db, [{ ...e, depthKm: 12.4, updated: later(1) }]);
+    const [r] = await listRevisions(t.db, "us10");
+    expect(r).toMatchObject({ depthKm: 33, depthType: "operator assigned" });
+    expect((await getEvent(t.db, "us10"))?.depthType).toBeNull();
+  });
+
+  it("T2: a revision of an event without a type keeps null, and the event keeps its type", async () => {
+    const e = makeEvent({ id: "us11", mag: 4.0, depthKm: 10, updated: T });
+    await upsertEvents(t.db, [e]);
+    await upsertEvents(t.db, [{ ...e, mag: 4.2, updated: later(1) }]);
+    expect((await listRevisions(t.db, "us11"))[0]?.depthType).toBeNull();
+
+    await storeDepthType(t.db, ["us11"], "from location", 10);
+    await upsertEvents(t.db, [{ ...e, mag: 4.3, updated: later(2) }]);
+    expect((await listRevisions(t.db, "us11"))[1]?.depthType).toBe("from location");
+    expect((await getEvent(t.db, "us11"))?.depthType).toBe("from location");
+  });
+
+  it("T5: a change of depth type alone writes no revision", async () => {
+    const e = makeEvent({ id: "us12", depthKm: 33, updated: T });
+    await upsertEvents(t.db, [e]);
+    await storeDepthType(t.db, ["us12"], "from location", 33);
+    await storeDepthType(t.db, ["us12"], "operator assigned", 33);
+    expect(await listRevisions(t.db, "us12")).toEqual([]);
+  });
+
+  it("T6: a merge row keeps the merged-away event's depth type", async () => {
+    const a = makeEvent({ id: "ci200", depthKm: 33, updated: T });
+    await upsertEvents(t.db, [a]);
+    await storeDepthType(t.db, ["ci200"], "operator assigned", 33);
+    const b = makeEvent({
+      id: "us200",
+      depthKm: 12,
+      updated: later(1),
+      raw: { ids: ",ci200,us200," },
+    });
+    await upsertEvents(t.db, [b]);
+    const [r] = await listRevisions(t.db, "us200");
+    expect(r).toMatchObject({ mergedFrom: "ci200", depthKm: 33, depthType: "operator assigned" });
+  });
+
+  it("T7: a row kept before depth types were recorded reads null", async () => {
+    await t.db.insert(eventRevisions).values({
+      eventId: "us13",
+      lineage: "us13",
+      source: "feed",
+      supersededUpdated: T,
+      byUpdated: later(1),
+      time: T,
+      latitude: 0,
+      longitude: 0,
+      depthKm: 10,
+      mag: 4,
+      magType: "mb",
+      status: "reviewed",
+    });
+    expect((await listRevisions(t.db, "us13"))[0]?.depthType).toBeNull();
   });
 });
 
