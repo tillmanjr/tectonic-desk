@@ -1,3 +1,4 @@
+import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import MajorEvents from "../../src/components/MajorEvents.vue";
 import { fakeApi } from "../support/api.js";
@@ -84,6 +85,15 @@ describe("MajorEvents", () => {
     expect(second).toContain("— km");
     await cards[2]?.trigger("click");
     expect(ctx.select).toHaveBeenCalledWith("after");
+  });
+  it("holds one placeholder row while a region switch loads, when no row count is set (P3)", async () => {
+    const ctx = await makeContext();
+    const w = mountWith(MajorEvents, ctx);
+    vi.mocked(ctx.api.events).mockReturnValue(new Promise(() => undefined));
+    void ctx.catalog.setRegion("wc");
+    await flushPromises();
+    expect(w.findAll(".phrow")).toHaveLength(1);
+    expect(w.find(".note").exists()).toBe(false);
   });
   it("says so when nothing qualifies", async () => {
     const api = fakeApi({ events: vi.fn().mockResolvedValue(listOf([small])) });
