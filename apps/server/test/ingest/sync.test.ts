@@ -68,6 +68,8 @@ describe.skipIf(!docker)("ingest sync", () => {
       const e = await getEvent(t.db, "nc75442207");
       expect(e?.mag).toBe(detailNc.properties.mag);
       expect(e?.detailCheckedUpdated).toEqual(new Date(detailNc.properties.updated));
+      // F6: the depth type comes with the detail, at no extra request.
+      expect(e?.depthType).toBe("from location");
       expect(e?.mechanisms.map((m) => [m.kind, m.source, m.preferred]).sort()).toEqual(
         [
           ["fm", "nc", true],
@@ -98,6 +100,19 @@ describe.skipIf(!docker)("ingest sync", () => {
       expect((await syncDetails(c)).fetched).toBe(1);
       expect((await syncDetails(c)).candidates).toBe(0);
       expect(c.usgs.calls.detail).toEqual(["us6000u1z5"]);
+    });
+
+    it("stores no depth type from a detail that describes another depth (D-019, D-021)", async () => {
+      await upsertEvents(t.db, [
+        makeEvent({
+          id: "us6000u1z5",
+          types: ["moment-tensor"],
+          depthKm: 41.7,
+          updated: new Date(detailUs.properties.updated + 60_000),
+        }),
+      ]);
+      await syncDetails(ctx({ details: { us6000u1z5: detailUs } }));
+      expect((await getEvent(t.db, "us6000u1z5"))?.depthType).toBeNull();
     });
 
     it("marks the id the detail answered with and counts the merge, so it is not fetched again", async () => {

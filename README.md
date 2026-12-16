@@ -55,10 +55,14 @@ The server polls USGS while it runs (`INGEST_ENABLED`, default true):
   `ingest_runs`.
 - History is loaded with `pnpm ingest backfill`, newest first, in calendar-month windows
   (calendar years before 1970). A window that ended more than 30 days before the run is
-  recorded in `catalog_windows` once loaded and is never fetched again (`--force` overrides);
-  younger windows are reloaded each run because USGS still revises them. Page requests pause
-  one second apart and back off on 429 and 5xx. `GET /api/catalog/coverage` reports the frozen
-  spans.
+  recorded in `catalog_windows` once loaded and is not fetched again by a manual run
+  (`--force` overrides); younger windows are reloaded each run because USGS still revises them.
+  Page requests pause one second apart and back off on 429 and 5xx. `GET /api/catalog/coverage`
+  reports the frozen spans.
+- A scheduled re-read (`BACKFILL_SCHEDULE_ENABLED`, every `BACKFILL_REREAD_INTERVAL_MS`, default
+  1 h) keeps every recorded range current: windows not yet frozen daily, frozen windows that
+  ended within three years weekly, older ones every 30 days, at most six frozen windows a pass.
+  It counts stored events ComCat no longer returns but deletes nothing.
 - `last_seen` is bumped at most once an hour per event, so polling a quiet catalogue does not
   rewrite it. An event whose USGS `ids` list names an id already stored replaces that row.
 

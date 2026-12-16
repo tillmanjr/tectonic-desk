@@ -76,6 +76,8 @@ const updateSet = {
   eventType: excluded("event_type"),
   types: excluded("types"),
   raw: excluded("raw"),
+  // A revision that moves the depth invalidates the depth type read for the old one.
+  depthType: sql`case when excluded.depth_km is distinct from ${events.depthKm} then null else ${events.depthType} end`,
 };
 
 /** Keeps one entry per id, the one with the latest `updated`. */
@@ -159,6 +161,21 @@ function bboxCondition(b: BBox): SQL {
       ? sql`${events.longitude} between ${b.minLon} and ${b.maxLon}`
       : sql`(${events.longitude} >= ${b.minLon} or ${events.longitude} <= ${b.maxLon})`;
   return sql`(${lat} and ${lon})`;
+}
+
+/** Ids of stored events in a half-open window and a backfill range (floor and box). */
+export async function idsInWindow(
+  db: Db,
+  w: { from: Date; to: Date; minMag: number | null; bbox: BBox | undefined },
+): Promise<string[]> {
+  const conditions = [gte(events.time, w.from), lt(events.time, w.to)];
+  if (w.minMag !== null) conditions.push(gte(events.mag, w.minMag));
+  if (w.bbox) conditions.push(bboxCondition(w.bbox));
+  const rows = await db
+    .select({ id: events.id })
+    .from(events)
+    .where(and(...conditions));
+  return rows.map((r) => r.id);
 }
 
 function whereOf(filter: EventsWhere): SQL | undefined {
@@ -368,4 +385,27 @@ export async function markDetailChecked(db: Db, ids: string[], updated: Date): P
     .update(events)
     .set({ detailCheckedUpdated: sql`greatest(${events.updated}, ${updated})` })
     .where(inArray(events.id, ids));
+}
+
+/**
+ * Stores a depth type on whichever of the ids are stored at the depth it was
+ * read for (a detail older than the row may describe another depth, D-019);
+ * a row already holding it is not rewritten.
+ */
+export async function storeDepthType(
+  db: Db,
+  ids: string[],
+  depthType: string,
+  depthKm: number | null,
+): Promise<void> {
+  await db
+    .update(events)
+    .set({ depthType })
+    .where(
+      and(
+        inArray(events.id, ids),
+        sql`${events.depthKm} is not distinct from ${depthKm}`,
+        sql`${events.depthType} is distinct from ${depthType}`,
+      ),
+    );
 }
