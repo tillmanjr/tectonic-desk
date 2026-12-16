@@ -5,6 +5,7 @@ import type {
   ApiEventDetail,
   ApiEventFilter,
   ApiMechanism,
+  ApiRevision,
   ApiRun,
   ApiSpaceAlert,
   ApiSpaceFlare,
@@ -14,6 +15,7 @@ import type {
   ApiVolcanoStatus,
   AuroraFrame,
   AuroraFrameMeta,
+  EventRevision,
   EventWithMechanisms,
   StoredEvent,
   StoredMechanism,
@@ -96,13 +98,35 @@ export function toApiEvent(e: StoredEvent, mechanisms: StoredMechanism[]): ApiEv
   };
 }
 
-export function toApiEventDetail(e: EventWithMechanisms): ApiEventDetail {
+export function toApiRevision(r: EventRevision): ApiRevision {
+  return {
+    lineage: r.lineage,
+    source: r.source,
+    mergedFrom: r.mergedFrom,
+    supersededUpdated: iso(r.supersededUpdated),
+    byUpdated: iso(r.byUpdated),
+    seenAt: iso(r.seenAt),
+    time: iso(r.time),
+    latitude: r.latitude,
+    longitude: r.longitude,
+    depthKm: r.depthKm,
+    mag: r.mag,
+    magType: r.magType,
+    status: r.status,
+  };
+}
+
+export function toApiEventDetail(
+  e: EventWithMechanisms,
+  revisions: EventRevision[] = [],
+): ApiEventDetail {
   return {
     ...toApiEvent(e, e.mechanisms),
     firstSeen: iso(e.firstSeen),
     lastSeen: iso(e.lastSeen),
     detailCheckedUpdated: isoOrNull(e.detailCheckedUpdated),
     usgs: e.raw,
+    revisions: revisions.map(toApiRevision),
   };
 }
 

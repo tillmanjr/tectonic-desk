@@ -25,6 +25,7 @@ import {
   listEventsWithPreferred,
   summarizeEvents,
 } from "../repositories/events.js";
+import { listRevisions } from "../repositories/revisions.js";
 
 export const eventRoutes: FastifyPluginCallback = (app, _opts, done) => {
   app.get("/api/events", async (request, reply): Promise<ApiEventList> => {
@@ -69,7 +70,7 @@ export const eventRoutes: FastifyPluginCallback = (app, _opts, done) => {
     const event = await getEvent(app.db, id);
     if (!event) throw notFound("event not found");
     cacheFor(reply, 60);
-    return toApiEventDetail(event);
+    return toApiEventDetail(event, await listRevisions(app.db, id));
   });
 
   // Read from USGS on demand through the cache; no database row is needed, so an event the

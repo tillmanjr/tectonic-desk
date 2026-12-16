@@ -7,6 +7,7 @@ import { syncFeed } from "../../src/ingest/feed.js";
 import { coverageSpans } from "../../src/repositories/catalog-windows.js";
 import { getEvent, upsertEvents } from "../../src/repositories/events.js";
 import { getRun } from "../../src/repositories/ingest-runs.js";
+import { listRevisions } from "../../src/repositories/revisions.js";
 import { upsertMechanism } from "../../src/repositories/mechanisms.js";
 import { UsgsHttpError, type QueryParams } from "../../src/usgs/client.js";
 import {
@@ -67,6 +68,10 @@ describe.skipIf(!docker)("ingest sync", () => {
       expect(c.usgs.calls.detail).toEqual(["nc75442207"]);
       const e = await getEvent(t.db, "nc75442207");
       expect(e?.mag).toBe(detailNc.properties.mag);
+      // Revision history R6: the detail pass labels its revisions.
+      expect((await listRevisions(t.db, "nc75442207")).map((r) => [r.source, r.mag])).toEqual([
+        ["detail", 1],
+      ]);
       expect(e?.detailCheckedUpdated).toEqual(new Date(detailNc.properties.updated));
       expect(e?.mechanisms.map((m) => [m.kind, m.source, m.preferred]).sort()).toEqual(
         [

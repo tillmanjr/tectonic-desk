@@ -116,6 +116,7 @@ export function fakeApi(over: Partial<ApiClient> = {}): ApiClient {
       lastSeen: "2026-10-12T05:00:00.000Z",
       detailCheckedUpdated: null,
       usgs: { title: "M 5.5" },
+      revisions: [],
     }),
     shakemap: vi.fn().mockResolvedValue(shakeMap()),
     status: vi.fn().mockResolvedValue(status()),

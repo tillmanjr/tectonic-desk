@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { faultingStyle, planesOf, type ApiEventDetail, type ApiMechanism } from "@tectonic/shared";
 import { computed, ref, shallowRef, watch } from "vue";
+import EventRevisions from "./EventRevisions.vue";
 import MechanismBlock from "./MechanismBlock.vue";
 import { ApiRequestError, errorMessage } from "../lib/api.js";
 import { depthClass, depthColor, DEPTH_LABEL } from "../lib/depth.js";
@@ -142,6 +143,7 @@ function describe(m: ApiMechanism): string {
         <dt><span v-term="'event-id'">Event ID</span></dt>
         <dd>{{ derived.d.id }}</dd>
       </dl>
+      <EventRevisions :key="derived.d.id" :detail="derived.d" />
       <MechanismBlock
         v-if="derived.preferred !== null"
         data-tour="detail.mechanism"

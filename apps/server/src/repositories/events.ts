@@ -2,6 +2,7 @@ import type {
   BBox,
   Event,
   EventWithMechanisms,
+  RevisionSource,
   StoredEvent,
   StoredMechanism,
   SummaryBy,
@@ -25,7 +26,8 @@ import {
   type SQL,
 } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { events, mechanisms } from "../db/schema.js";
+import { retryOnDeadlock } from "../db/deadlock.js";
+import { eventRevisions, events, mechanisms, type EventRevisionInsert } from "../db/schema.js";
 import { eventToRow, rowToEvent } from "../mappers/events.js";
 import { rowToMechanism } from "../mappers/mechanisms.js";
 import { listPreferredMechanisms } from "./mechanisms.js";
@@ -95,31 +97,127 @@ function aliasesOf(e: Event): string[] {
   return ids.split(",").filter((s) => s.length > 0 && s !== e.id);
 }
 
+/** The fields a revision keeps (D-023). */
+const tracked = {
+  id: events.id,
+  updated: events.updated,
+  time: events.time,
+  latitude: events.latitude,
+  longitude: events.longitude,
+  depthKm: events.depthKm,
+  mag: events.mag,
+  magType: events.magType,
+  status: events.status,
+};
+type Tracked = Pick<
+  Event,
+  "id" | "updated" | "time" | "latitude" | "longitude" | "depthKm" | "mag" | "magType" | "status"
+>;
+
+function trackedChanged(a: Tracked, b: Tracked): boolean {
+  return (
+    a.time.getTime() !== b.time.getTime() ||
+    a.latitude !== b.latitude ||
+    a.longitude !== b.longitude ||
+    a.depthKm !== b.depthKm ||
+    a.mag !== b.mag ||
+    a.magType !== b.magType ||
+    a.status !== b.status
+  );
+}
+
+/** A revision row keeping `old`'s values, superseded by `by`. */
+function revisionOf(
+  eventId: string,
+  old: Tracked,
+  by: Date,
+  source: RevisionSource,
+  mergedFrom: string | null = null,
+): EventRevisionInsert {
+  return {
+    eventId,
+    lineage: old.id,
+    source,
+    mergedFrom,
+    supersededUpdated: old.updated,
+    byUpdated: by,
+    time: old.time,
+    latitude: old.latitude,
+    longitude: old.longitude,
+    depthKm: old.depthKm,
+    mag: old.mag,
+    magType: old.magType,
+    status: old.status,
+  };
+}
+
 /**
  * Inserts new events and revises existing ones when the incoming `updated`
  * stamp is newer than the stored one; an unchanged stamp is the same revision
  * and is skipped, not rewritten. Rows whose id an incoming event lists as an
- * alias are deleted first (ComCat re-keys events between networks).
- * `last_seen` is bumped at most once an hour per row, so a quiet catalogue is
- * not rewritten by every feed poll.
+ * alias are deleted first (ComCat re-keys events between networks); their
+ * revisions move to the survivor with a row for the merge. An update that
+ * changes a tracked field keeps the values it replaced (D-023). `last_seen` is
+ * bumped at most once an hour per row, so a quiet catalogue is not rewritten
+ * by every feed poll.
  */
-export async function upsertEvents(db: Db, batch: Event[]): Promise<UpsertResult> {
-  const unique = dedupe(batch);
+export async function upsertEvents(
+  db: Db,
+  batch: Event[],
+  source: RevisionSource = "feed",
+): Promise<UpsertResult> {
+  // Ascending id order, so concurrent lanes take row locks in the same order.
+  const unique = dedupe(batch).sort((a, b) => (a.id < b.id ? -1 : 1));
+  if (unique.length === 0) return { inserted: 0, updated: 0, skipped: 0, merged: 0 };
+  return retryOnDeadlock(() => upsertOnce(db, unique, source));
+}
+
+async function upsertOnce(db: Db, unique: Event[], source: RevisionSource): Promise<UpsertResult> {
   const result: UpsertResult = { inserted: 0, updated: 0, skipped: 0, merged: 0 };
-  if (unique.length === 0) return result;
   const batchIds = new Set(unique.map((e) => e.id));
 
   await db.transaction(async (tx) => {
     for (let i = 0; i < unique.length; i += CHUNK) {
       const chunk = unique.slice(i, i + CHUNK);
-      const aliases = [...new Set(chunk.flatMap(aliasesOf))].filter((id) => !batchIds.has(id));
-      if (aliases.length > 0) {
+      const revisions: EventRevisionInsert[] = [];
+      const survivorOf = new Map<string, Event>();
+      for (const e of chunk) {
+        for (const alias of aliasesOf(e)) {
+          if (!batchIds.has(alias) && !survivorOf.has(alias)) survivorOf.set(alias, e);
+        }
+      }
+      if (survivorOf.size > 0) {
         const gone = await tx
           .delete(events)
-          .where(inArray(events.id, aliases))
-          .returning({ id: events.id });
+          .where(inArray(events.id, [...survivorOf.keys()]))
+          .returning(tracked);
         result.merged += gone.length;
+        const goneById = new Map(gone.map((g) => [g.id, g]));
+        for (const [alias, survivor] of survivorOf) {
+          const g = goneById.get(alias);
+          if (g === undefined) continue; // an alias the store never held
+          await tx
+            .update(eventRevisions)
+            .set({ eventId: survivor.id })
+            .where(eq(eventRevisions.eventId, alias));
+          revisions.push(revisionOf(survivor.id, g, survivor.updated, source, alias));
+        }
       }
+      const before = new Map(
+        (
+          await tx
+            .select(tracked)
+            .from(events)
+            .where(
+              inArray(
+                events.id,
+                chunk.map((e) => e.id),
+              ),
+            )
+            .orderBy(events.id)
+            .for("update")
+        ).map((r) => [r.id, r]),
+      );
       const touched = await tx
         .insert(events)
         .values(chunk.map(eventToRow))
@@ -128,12 +226,22 @@ export async function upsertEvents(db: Db, batch: Event[]): Promise<UpsertResult
           set: updateSet,
           setWhere: sql`excluded.updated > ${events.updated}`,
         })
-        .returning({ inserted: sql<boolean>`(xmax = 0)` });
+        .returning({ id: events.id, inserted: sql<boolean>`(xmax = 0)` });
+      const incoming = new Map(chunk.map((e) => [e.id, e]));
       for (const row of touched) {
-        if (row.inserted) result.inserted += 1;
-        else result.updated += 1;
+        if (row.inserted) {
+          result.inserted += 1;
+          continue;
+        }
+        result.updated += 1;
+        const old = before.get(row.id);
+        const now = incoming.get(row.id);
+        if (old !== undefined && now !== undefined && trackedChanged(old, now)) {
+          revisions.push(revisionOf(row.id, old, now.updated, source));
+        }
       }
       result.skipped += chunk.length - touched.length;
+      if (revisions.length > 0) await tx.insert(eventRevisions).values(revisions);
       await tx
         .update(events)
         .set({ lastSeen: sql`now()` })

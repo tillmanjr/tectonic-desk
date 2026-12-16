@@ -178,6 +178,7 @@ describe("quick tours in the app", () => {
         lastSeen: "2026-10-12T05:00:00.000Z",
         detailCheckedUpdated: null,
         usgs: { title: "M 6.2" },
+        revisions: [],
       }),
     });
   }
@@ -414,6 +415,7 @@ describe("quick tours in the app", () => {
           lastSeen: "2026-10-12T05:00:00.000Z",
           detailCheckedUpdated: null,
           usgs: { title: "M 6.2" },
+          revisions: [],
         }),
       };
       const m = await mountApp("/active", api);
