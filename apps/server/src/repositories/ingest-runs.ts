@@ -21,6 +21,7 @@ export interface RunResult {
   eventsSkipped?: number;
   detailsFetched?: number;
   mechanismsUpserted?: number;
+  eventsMerged?: number;
 }
 
 export async function startRun(
@@ -55,6 +56,7 @@ export async function finishRun(
       eventsSkipped: result.eventsSkipped ?? 0,
       detailsFetched: result.detailsFetched ?? 0,
       mechanismsUpserted: result.mechanismsUpserted ?? 0,
+      eventsMerged: result.eventsMerged ?? 0,
     })
     .where(eq(ingestRuns.id, id));
 }

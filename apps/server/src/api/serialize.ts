@@ -148,6 +148,7 @@ export function toApiRun(r: IngestRunRow): ApiRun {
     eventsSkipped: r.eventsSkipped,
     detailsFetched: r.detailsFetched,
     mechanismsUpserted: r.mechanismsUpserted,
+    eventsMerged: r.eventsMerged,
     error: r.error,
     detail: r.detail,
   };

@@ -124,6 +124,8 @@ export const ingestRuns = pgTable(
     eventsSkipped: integer("events_skipped").notNull().default(0),
     detailsFetched: integer("details_fetched").notNull().default(0),
     mechanismsUpserted: integer("mechanisms_upserted").notNull().default(0),
+    /** Rows deleted as another event's alias; null on runs from before it was recorded. */
+    eventsMerged: integer("events_merged"),
     error: text("error"),
     detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
   },
