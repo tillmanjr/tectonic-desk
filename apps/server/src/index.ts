@@ -1,6 +1,7 @@
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createDb } from "./db/client.js";
+import { rereadCatalog } from "./ingest/reread.js";
 import { startScheduler, type ScheduledJob } from "./ingest/scheduler.js";
 import { syncSpaceHistory } from "./ingest/space-history.js";
 import { pruneSpace, syncSpaceEvents, syncSpaceFast, syncSpaceSlow } from "./ingest/space.js";
@@ -68,26 +69,34 @@ if (config.INGEST_ENABLED) {
         },
       ]
     : [];
-  const scheduler = startScheduler(
-    { db, usgs, log: app.log, now: () => new Date() },
-    {
-      dayMs: config.INGEST_DAY_INTERVAL_MS,
-      weekMs: config.INGEST_WEEK_INTERVAL_MS,
-      jobs: [
+  const ingestCtx = { db, usgs, log: app.log, now: () => new Date() };
+  const rereadJobs: ScheduledJob[] = config.BACKFILL_SCHEDULE_ENABLED
+    ? [
         {
-          name: "volcano_status",
-          everyMs: config.VOLCANO_STATUS_INTERVAL_MS,
-          run: () => syncVolcanoStatus(volcanoCtx),
+          name: "backfill_reread",
+          everyMs: config.BACKFILL_REREAD_INTERVAL_MS,
+          run: () => rereadCatalog(ingestCtx),
         },
-        {
-          name: "volcano_reports",
-          everyMs: config.VOLCANO_REPORTS_INTERVAL_MS,
-          run: () => syncVolcanoReports(volcanoCtx),
-        },
-        ...spaceJobs,
-      ],
-    },
-  );
+      ]
+    : [];
+  const scheduler = startScheduler(ingestCtx, {
+    dayMs: config.INGEST_DAY_INTERVAL_MS,
+    weekMs: config.INGEST_WEEK_INTERVAL_MS,
+    jobs: [
+      {
+        name: "volcano_status",
+        everyMs: config.VOLCANO_STATUS_INTERVAL_MS,
+        run: () => syncVolcanoStatus(volcanoCtx),
+      },
+      {
+        name: "volcano_reports",
+        everyMs: config.VOLCANO_REPORTS_INTERVAL_MS,
+        run: () => syncVolcanoReports(volcanoCtx),
+      },
+      ...spaceJobs,
+      ...rereadJobs,
+    ],
+  });
   app.addHook("onClose", () => scheduler.stop());
 } else {
   app.log.info("ingest disabled by INGEST_ENABLED");
