@@ -1,4 +1,4 @@
-import type { BBox } from "@tectonic/shared";
+import type { BBox, RevisionSource } from "@tectonic/shared";
 import { recordWindow, windowCovered } from "../repositories/catalog-windows.js";
 import { upsertEvents, type UpsertResult } from "../repositories/events.js";
 import { finishRun, startRun, updateRunDetail } from "../repositories/ingest-runs.js";
@@ -39,12 +39,12 @@ const DAY_MS = 86_400_000;
 /** Windows that ended more recently than this are reloaded on every run: USGS still revises them. */
 export const SETTLE_DAYS = 30;
 
-const defaultSleep = (ms: number): Promise<void> =>
+export const defaultSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
 
-const noUpserts = (): UpsertResult => ({ inserted: 0, updated: 0, skipped: 0, merged: 0 });
+export const noUpserts = (): UpsertResult => ({ inserted: 0, updated: 0, skipped: 0, merged: 0 });
 
 export const addUpserts = (a: UpsertResult, b: UpsertResult): UpsertResult => ({
   inserted: a.inserted + b.inserted,
@@ -53,7 +53,9 @@ export const addUpserts = (a: UpsertResult, b: UpsertResult): UpsertResult => ({
   merged: a.merged + b.merged,
 });
 
-interface Settings {
+export interface LoadSettings {
+  /** Labels the revisions the load writes (D-023); a manual backfill by default. */
+  source?: RevisionSource;
   minMagnitude: number | null;
   bbox: BBox | undefined;
   pageLimit: number;
@@ -61,15 +63,21 @@ interface Settings {
   sleep: (ms: number) => Promise<void>;
 }
 
-interface WindowLoad {
+export interface WindowLoad {
   pages: number;
   events: UpsertResult;
+  /** Ids the window returned, for counting stored events it no longer holds. */
+  ids: string[];
 }
 
 /** Loads one window page by page, restarting each page from the last event's time. */
-async function loadWindow(ctx: IngestContext, w: Window, s: Settings): Promise<WindowLoad> {
+export async function loadWindow(
+  ctx: IngestContext,
+  w: Window,
+  s: LoadSettings,
+): Promise<WindowLoad> {
   let cursor = w.from;
-  const load: WindowLoad = { pages: 0, events: noUpserts() };
+  const load: WindowLoad = { pages: 0, events: noUpserts(), ids: [] };
   for (;;) {
     const params: QueryParams = { starttime: cursor, endtime: w.to, limit: s.pageLimit };
     if (s.minMagnitude !== null) params.minmagnitude = s.minMagnitude;
@@ -81,7 +89,11 @@ async function loadWindow(ctx: IngestContext, w: Window, s: Settings): Promise<W
     await s.sleep(s.pauseMs);
     const parsed = parseFeedFeatures(doc, ctx.log);
     load.pages += 1;
-    load.events = addUpserts(load.events, await upsertEvents(ctx.db, parsed));
+    for (const e of parsed) load.ids.push(e.id);
+    load.events = addUpserts(
+      load.events,
+      await upsertEvents(ctx.db, parsed, s.source ?? "backfill"),
+    );
     if (parsed.length < s.pageLimit) return load;
     const last = parsed[parsed.length - 1];
     if (!last || last.time.getTime() <= cursor.getTime()) {
@@ -93,13 +105,20 @@ async function loadWindow(ctx: IngestContext, w: Window, s: Settings): Promise<W
 
 /** Fetches detail documents, largest events first, until a pass fetches nothing. */
 async function drainDetails(ctx: IngestContext): Promise<DetailsResult> {
-  const total: DetailsResult = { candidates: 0, fetched: 0, failed: 0, mechanismsUpserted: 0 };
+  const total: DetailsResult = {
+    candidates: 0,
+    fetched: 0,
+    failed: 0,
+    mechanismsUpserted: 0,
+    eventsMerged: 0,
+  };
   for (;;) {
     const r = await syncDetails(ctx, { limit: 200, order: "mag" });
     total.candidates += r.candidates;
     total.fetched += r.fetched;
     total.failed += r.failed;
     total.mechanismsUpserted += r.mechanismsUpserted;
+    total.eventsMerged += r.eventsMerged;
     if (r.candidates === 0 || r.fetched === 0) return total;
   }
 }
@@ -110,7 +129,7 @@ async function drainDetails(ctx: IngestContext): Promise<DetailsResult> {
  * before the settle period, then drains detail candidates. Records one run.
  */
 export async function backfill(ctx: IngestContext, opts: BackfillOptions): Promise<BackfillResult> {
-  const s: Settings = {
+  const s: LoadSettings = {
     minMagnitude: opts.minMagnitude,
     bbox: opts.bbox,
     pageLimit: opts.pageLimit ?? 20_000,
@@ -136,7 +155,7 @@ export async function backfill(ctx: IngestContext, opts: BackfillOptions): Promi
     windows: { loaded: 0, skipped: 0, frozen: 0 },
     pages: 0,
     events: noUpserts(),
-    details: { candidates: 0, fetched: 0, failed: 0, mechanismsUpserted: 0 },
+    details: { candidates: 0, fetched: 0, failed: 0, mechanismsUpserted: 0, eventsMerged: 0 },
   };
   try {
     for (const [i, w] of plan.entries()) {
@@ -177,6 +196,7 @@ export async function backfill(ctx: IngestContext, opts: BackfillOptions): Promi
         eventsSkipped: result.events.skipped,
         detailsFetched: result.details.fetched,
         mechanismsUpserted: result.details.mechanismsUpserted,
+        eventsMerged: result.events.merged + result.details.eventsMerged,
       },
       ctx.now(),
     );

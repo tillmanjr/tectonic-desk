@@ -2,6 +2,7 @@ import type {
   BBox,
   Event,
   EventWithMechanisms,
+  RevisionSource,
   StoredEvent,
   StoredMechanism,
   SummaryBy,
@@ -25,7 +26,8 @@ import {
   type SQL,
 } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { events, mechanisms } from "../db/schema.js";
+import { retryOnDeadlock } from "../db/deadlock.js";
+import { eventRevisions, events, mechanisms, type EventRevisionInsert } from "../db/schema.js";
 import { eventToRow, rowToEvent } from "../mappers/events.js";
 import { rowToMechanism } from "../mappers/mechanisms.js";
 import { listPreferredMechanisms } from "./mechanisms.js";
@@ -43,6 +45,8 @@ export interface EventsWhere {
   since?: Date;
   until?: Date;
   minMag?: number;
+  minDepth?: number;
+  maxDepth?: number;
   bbox?: BBox;
 }
 
@@ -76,6 +80,8 @@ const updateSet = {
   eventType: excluded("event_type"),
   types: excluded("types"),
   raw: excluded("raw"),
+  // A revision that moves the depth invalidates the depth type read for the old one.
+  depthType: sql`case when excluded.depth_km is distinct from ${events.depthKm} then null else ${events.depthType} end`,
 };
 
 /** Keeps one entry per id, the one with the latest `updated`. */
@@ -96,43 +102,156 @@ function aliasesOf(e: Event): string[] {
 }
 
 /**
- * Inserts new events and revises existing ones when the incoming `updated`
- * stamp is at least as new as the stored one. Rows whose id an incoming event
- * lists as an alias are deleted first (ComCat re-keys events between networks).
- * `last_seen` is bumped at most once an hour per row, so a quiet catalogue is
- * not rewritten by every feed poll.
+ * The fields a revision keeps (D-023). The depth type is kept with them but is
+ * not compared: a type learned or changed alone writes no revision.
  */
-export async function upsertEvents(db: Db, batch: Event[]): Promise<UpsertResult> {
-  const unique = dedupe(batch);
+const tracked = {
+  id: events.id,
+  updated: events.updated,
+  time: events.time,
+  latitude: events.latitude,
+  longitude: events.longitude,
+  depthKm: events.depthKm,
+  depthType: events.depthType,
+  mag: events.mag,
+  magType: events.magType,
+  status: events.status,
+};
+type Compared = Pick<
+  Event,
+  "id" | "updated" | "time" | "latitude" | "longitude" | "depthKm" | "mag" | "magType" | "status"
+>;
+type Tracked = Compared & Pick<StoredEvent, "depthType">;
+
+function trackedChanged(a: Compared, b: Compared): boolean {
+  return (
+    a.time.getTime() !== b.time.getTime() ||
+    a.latitude !== b.latitude ||
+    a.longitude !== b.longitude ||
+    a.depthKm !== b.depthKm ||
+    a.mag !== b.mag ||
+    a.magType !== b.magType ||
+    a.status !== b.status
+  );
+}
+
+/** A revision row keeping `old`'s values, superseded by `by`. */
+function revisionOf(
+  eventId: string,
+  old: Tracked,
+  by: Date,
+  source: RevisionSource,
+  mergedFrom: string | null = null,
+): EventRevisionInsert {
+  return {
+    eventId,
+    lineage: old.id,
+    source,
+    mergedFrom,
+    supersededUpdated: old.updated,
+    byUpdated: by,
+    time: old.time,
+    latitude: old.latitude,
+    longitude: old.longitude,
+    depthKm: old.depthKm,
+    depthType: old.depthType,
+    mag: old.mag,
+    magType: old.magType,
+    status: old.status,
+  };
+}
+
+/**
+ * Inserts new events and revises existing ones when the incoming `updated`
+ * stamp is newer than the stored one; an unchanged stamp is the same revision
+ * and is skipped, not rewritten. Rows whose id an incoming event lists as an
+ * alias are deleted first (ComCat re-keys events between networks); their
+ * revisions move to the survivor with a row for the merge. An update that
+ * changes a tracked field keeps the values it replaced (D-023). `last_seen` is
+ * bumped at most once an hour per row, so a quiet catalogue is not rewritten
+ * by every feed poll.
+ */
+export async function upsertEvents(
+  db: Db,
+  batch: Event[],
+  source: RevisionSource = "feed",
+): Promise<UpsertResult> {
+  // Ascending id order, so concurrent lanes take row locks in the same order.
+  const unique = dedupe(batch).sort((a, b) => (a.id < b.id ? -1 : 1));
+  if (unique.length === 0) return { inserted: 0, updated: 0, skipped: 0, merged: 0 };
+  return retryOnDeadlock(() => upsertOnce(db, unique, source));
+}
+
+async function upsertOnce(db: Db, unique: Event[], source: RevisionSource): Promise<UpsertResult> {
   const result: UpsertResult = { inserted: 0, updated: 0, skipped: 0, merged: 0 };
-  if (unique.length === 0) return result;
   const batchIds = new Set(unique.map((e) => e.id));
 
   await db.transaction(async (tx) => {
     for (let i = 0; i < unique.length; i += CHUNK) {
       const chunk = unique.slice(i, i + CHUNK);
-      const aliases = [...new Set(chunk.flatMap(aliasesOf))].filter((id) => !batchIds.has(id));
-      if (aliases.length > 0) {
+      const revisions: EventRevisionInsert[] = [];
+      const survivorOf = new Map<string, Event>();
+      for (const e of chunk) {
+        for (const alias of aliasesOf(e)) {
+          if (!batchIds.has(alias) && !survivorOf.has(alias)) survivorOf.set(alias, e);
+        }
+      }
+      if (survivorOf.size > 0) {
         const gone = await tx
           .delete(events)
-          .where(inArray(events.id, aliases))
-          .returning({ id: events.id });
+          .where(inArray(events.id, [...survivorOf.keys()]))
+          .returning(tracked);
         result.merged += gone.length;
+        const goneById = new Map(gone.map((g) => [g.id, g]));
+        for (const [alias, survivor] of survivorOf) {
+          const g = goneById.get(alias);
+          if (g === undefined) continue; // an alias the store never held
+          await tx
+            .update(eventRevisions)
+            .set({ eventId: survivor.id })
+            .where(eq(eventRevisions.eventId, alias));
+          revisions.push(revisionOf(survivor.id, g, survivor.updated, source, alias));
+        }
       }
+      const before = new Map(
+        (
+          await tx
+            .select(tracked)
+            .from(events)
+            .where(
+              inArray(
+                events.id,
+                chunk.map((e) => e.id),
+              ),
+            )
+            .orderBy(events.id)
+            .for("update")
+        ).map((r) => [r.id, r]),
+      );
       const touched = await tx
         .insert(events)
         .values(chunk.map(eventToRow))
         .onConflictDoUpdate({
           target: events.id,
           set: updateSet,
-          setWhere: sql`excluded.updated >= ${events.updated}`,
+          setWhere: sql`excluded.updated > ${events.updated}`,
         })
-        .returning({ inserted: sql<boolean>`(xmax = 0)` });
+        .returning({ id: events.id, inserted: sql<boolean>`(xmax = 0)` });
+      const incoming = new Map(chunk.map((e) => [e.id, e]));
       for (const row of touched) {
-        if (row.inserted) result.inserted += 1;
-        else result.updated += 1;
+        if (row.inserted) {
+          result.inserted += 1;
+          continue;
+        }
+        result.updated += 1;
+        const old = before.get(row.id);
+        const now = incoming.get(row.id);
+        if (old !== undefined && now !== undefined && trackedChanged(old, now)) {
+          revisions.push(revisionOf(row.id, old, now.updated, source));
+        }
       }
       result.skipped += chunk.length - touched.length;
+      if (revisions.length > 0) await tx.insert(eventRevisions).values(revisions);
       await tx
         .update(events)
         .set({ lastSeen: sql`now()` })
@@ -160,11 +279,28 @@ function bboxCondition(b: BBox): SQL {
   return sql`(${lat} and ${lon})`;
 }
 
+/** Ids of stored events in a half-open window and a backfill range (floor and box). */
+export async function idsInWindow(
+  db: Db,
+  w: { from: Date; to: Date; minMag: number | null; bbox: BBox | undefined },
+): Promise<string[]> {
+  const conditions = [gte(events.time, w.from), lt(events.time, w.to)];
+  if (w.minMag !== null) conditions.push(gte(events.mag, w.minMag));
+  if (w.bbox) conditions.push(bboxCondition(w.bbox));
+  const rows = await db
+    .select({ id: events.id })
+    .from(events)
+    .where(and(...conditions));
+  return rows.map((r) => r.id);
+}
+
 function whereOf(filter: EventsWhere): SQL | undefined {
   const conditions: SQL[] = [];
   if (filter.since) conditions.push(gte(events.time, filter.since));
   if (filter.until) conditions.push(lte(events.time, filter.until));
   if (filter.minMag !== undefined) conditions.push(gte(events.mag, filter.minMag));
+  if (filter.minDepth !== undefined) conditions.push(gte(events.depthKm, filter.minDepth));
+  if (filter.maxDepth !== undefined) conditions.push(lte(events.depthKm, filter.maxDepth));
   if (filter.bbox) conditions.push(bboxCondition(filter.bbox));
   return conditions.length ? and(...conditions) : undefined;
 }
@@ -357,6 +493,37 @@ export async function listDetailCandidates(
     .limit(limit);
 }
 
-export async function markDetailChecked(db: Db, id: string, updated: Date): Promise<void> {
-  await db.update(events).set({ detailCheckedUpdated: updated }).where(eq(events.id, id));
+/**
+ * Stamps the check with the later of the detail's `updated` and the stored
+ * row's: ComCat's stamp can move backwards when a product is retracted, and a
+ * mark behind the stored revision would leave the event a candidate forever.
+ */
+export async function markDetailChecked(db: Db, ids: string[], updated: Date): Promise<void> {
+  await db
+    .update(events)
+    .set({ detailCheckedUpdated: sql`greatest(${events.updated}, ${updated})` })
+    .where(inArray(events.id, ids));
+}
+
+/**
+ * Stores a depth type on whichever of the ids are stored at the depth it was
+ * read for (a detail older than the row may describe another depth, D-019);
+ * a row already holding it is not rewritten.
+ */
+export async function storeDepthType(
+  db: Db,
+  ids: string[],
+  depthType: string,
+  depthKm: number | null,
+): Promise<void> {
+  await db
+    .update(events)
+    .set({ depthType })
+    .where(
+      and(
+        inArray(events.id, ids),
+        sql`${events.depthKm} is not distinct from ${depthKm}`,
+        sql`${events.depthType} is distinct from ${depthType}`,
+      ),
+    );
 }

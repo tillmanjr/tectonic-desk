@@ -89,7 +89,7 @@ export const GLOSSARY = {
     area: "earthquakes",
     short:
       "Hypocentral depth below sea level, classed shallow (< 70 km), intermediate (70–300 km) or deep (> 300 km).",
-    long: "Markers are coloured by these classes. Depth is the least well constrained coordinate of an origin; many shallow events are fixed at a default (10 km is common) when the network cannot resolve it.",
+    long: "Markers are coloured by these classes. Depth is the least well constrained coordinate of an origin; many shallow events are fixed at a default (33 km in the older NEIC catalogue, 10 km since) when the network cannot resolve it. A hollow marker or chip means ComCat records the depth as operator assigned or, where it records no depth type, that the depth is exactly 0, 5, 10, 15, 33 or 35 km, a conventional value that is probably fixed. The event panel asks ComCat and says which.",
     see: ["centroid-depth", "epicentre"],
     dive: "chart-depth",
   },
@@ -724,7 +724,7 @@ export const GLOSSARY = {
     area: "maps",
     short:
       "Faults and folds with evidence of movement in the last 1.6 million years, from the USGS Quaternary Fault and Fold Database.",
-    long: "West Coast view only, coloured by the age of the latest movement and dashed by how well located the trace is. Hovering names the fault section, its slip rate and sense.",
+    long: "West Coast US data, drawn in the West Coast view and in your own regions whose box reaches it; coloured by the age of the latest movement and dashed by how well located the trace is. Hovering names the fault section, its slip rate and sense.",
     scale: [
       ["Historic", "< 150 yr"],
       ["Latest Quaternary", "< 15 ka"],
@@ -762,6 +762,25 @@ export const GLOSSARY = {
     long: "Settings → Beachball. It opens tilted 30° from the south and eases to 0°, where it is the equal-area plot exactly; the slider tilts it ±60°. An axis hidden behind the near rim is a dashed ring.",
     see: ["beachball"],
     dive: "mechanism",
+  },
+  "my-region": {
+    term: "Your region",
+    area: "desk",
+    short:
+      "A region you define: a box, what it shows, a magnitude floor and window, and optionally chosen faults or volcanoes.",
+    long: "A Labs feature, turned on in Settings → Labs. Made with ＋ beside the region tabs, by dragging a box on the map or typing its edges; a box may cross 180°. It opens the map, table and charts on its own window, and is saved in this browser only: export it to use it on another device.",
+    see: ["near-fault", "window"],
+    dive: "refine-my-regions",
+  },
+  "near-fault": {
+    term: "Near-fault filter",
+    area: "desk",
+    short:
+      "Keeps only the earthquakes whose epicentre lies within a set distance of the chosen Quaternary fault traces.",
+    long: "Distance is measured from the epicentre to the mapped surface trace, on a local plane; it ignores dip, so on a thrust or a low-angle normal fault, deeper events on the fault plane can lie well off the trace and drop out. West Coast US fault data only, for now.",
+    see: ["my-region"],
+    dive: "refine-my-regions",
+    source: "USGS Quaternary Fault and Fold Database",
   },
   compare: {
     term: "Compare",
@@ -815,7 +834,7 @@ export const GLOSSARY = {
     term: "Region",
     area: "desk",
     short: "The part of the world a page shows: global or a regional view such as the West Coast.",
-    long: "Each region has its own default floor; some layers (Quaternary faults, the isostatic gravity) exist only in the West Coast view.",
+    long: "Each region has its own default floor, and your own regions their own window too. The Quaternary faults cover the West Coast US only; the field grids are drawn for the Global and West Coast views, not for your own regions.",
     see: ["floor", "window"],
     dive: "map-nav",
   },

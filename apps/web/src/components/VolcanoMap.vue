@@ -33,6 +33,7 @@ const mv = useMapView({
   centre: useInjected(CENTRE),
   setCentre: useInjected(SET_CENTRE),
   pins: useInjected(PINS),
+  faultIds: () => null,
 });
 const v = useVolcanoLayer({ store, mv });
 </script>

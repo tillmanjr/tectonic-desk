@@ -46,6 +46,46 @@ describe("frameFor", () => {
     if (centre) expect(Math.abs(centre[0] - 500)).toBeLessThan(5);
     expect(graticuleFor(wc).type).toBe("MultiLineString");
   });
+  const mine = (minLon: number, minLat: number, maxLon: number, maxLat: number) => ({
+    ...WC,
+    id: "my-a" as const,
+    bbox: { minLon, minLat, maxLon, maxLat },
+  });
+  const inFrame = (f: ReturnType<typeof frameFor>, ll: [number, number]): boolean => {
+    const p = f.projection(ll);
+    return p !== null && p[0] >= 0 && p[0] <= f.width && p[1] >= 0 && p[1] <= f.height;
+  };
+  it("#18 fits a conic to a custom box, its whole edge inside the frame", () => {
+    const f = frameFor(mine(-74, -40, -69, -34));
+    expect(f.global).toBe(false);
+    for (const ll of [
+      [-74, -40],
+      [-69, -40],
+      [-71.5, -34],
+      [-74, -34],
+    ] as [number, number][]) {
+      expect(inFrame(f, ll)).toBe(true);
+    }
+    expect(f.projection([-71.5, -37])?.[0]).toBeCloseTo(500, 0);
+  });
+  it("#20 centres a box that crosses the antimeridian on its own middle", () => {
+    const f = frameFor(mine(170, -40, -170, -14));
+    expect(f.projection.rotate()[0]).toBeCloseTo(-180, 6);
+    expect(f.projection([180, -27])?.[0]).toBeCloseTo(500, 0);
+    expect(inFrame(f, [171, -39])).toBe(true);
+    expect(inFrame(f, [-171, -15])).toBe(true);
+    // A middle past 180° is turned back into the western hemisphere.
+    expect(frameFor(mine(175, -40, -165, -14)).projection.rotate()[0]).toBeCloseTo(175, 6);
+  });
+  it("#19 draws a box over 60° in Natural Earth centred on it", () => {
+    const f = frameFor(mine(100, -50, 200 - 360, 10));
+    expect(f.global).toBe(false);
+    expect(f.projection.rotate()[0]).toBeCloseTo(-150, 6);
+    expect(inFrame(f, [100, -50])).toBe(true);
+    expect(inFrame(f, [-160, 10])).toBe(true);
+    // A conic would curve the parallels; Natural Earth keeps them straight.
+    expect(f.projection([110, 0])?.[1]).toBeCloseTo(f.projection([190, 0])?.[1] ?? 0, 6);
+  });
   it("zoomTransformFor centres a point at 6x globally, 3x regionally, identity when unprojectable", () => {
     const g = zoomTransformFor(frameFor(GLOBAL), 0, 0);
     expect(g.k).toBe(6);

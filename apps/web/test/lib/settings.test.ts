@@ -32,6 +32,13 @@ describe("settings", () => {
     expect(parseSettings('{"theaterDetails":false}').theaterDetails).toBe(false);
     expect(parseSettings('{"theaterDetails":1}').theaterDetails).toBe(true);
   });
+  it("keeps Labs features off unless stored on", () => {
+    expect(parseSettings(null).labs).toEqual({ customRegions: false });
+    expect(parseSettings('{"labs":{"customRegions":true}}').labs).toEqual({ customRegions: true });
+    expect(parseSettings('{"labs":{"customRegions":"yes"}}').labs.customRegions).toBe(false);
+    expect(parseSettings('{"labs":3}').labs.customRegions).toBe(false);
+  });
+
   it("reads storage once, writes on set, and survives storage that throws", () => {
     const store = new Map<string, string>([[SETTINGS_KEY, '{"cardRows":{"alone":5}}']]);
     const storage = {
@@ -48,9 +55,10 @@ describe("settings", () => {
       glossaryOpen: "off",
       autoZoom: false,
       theaterDetails: false,
+      labs: { customRegions: true },
     });
     expect(store.get(SETTINGS_KEY)).toBe(
-      '{"cardRows":{"alone":2,"combined":2},"diveMarks":false,"beachball":"bowl","glossaryUnderlines":false,"glossaryOpen":"off","autoZoom":false,"theaterDetails":false}',
+      '{"cardRows":{"alone":2,"combined":2},"diveMarks":false,"beachball":"bowl","glossaryUnderlines":false,"glossaryOpen":"off","autoZoom":false,"theaterDetails":false,"labs":{"customRegions":true}}',
     );
     const broken = {
       getItem: vi.fn(() => {

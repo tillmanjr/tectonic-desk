@@ -1,16 +1,19 @@
-import type { ApiRegion } from "@tectonic/shared";
+import { boxesOverlap, isMyRegionId, type ApiRegion, type BBox } from "@tectonic/shared";
 import type { ApiClient } from "./api.js";
-import type { FeatureCollection } from "geojson";
+import type { FeatureCollection, MultiLineString } from "geojson";
 import {
   loadGlobeLand,
   loadWorld,
   regionBasemap,
+  stateLines,
   worldBasemap,
   type Basemap,
   type Topo,
 } from "./geo.js";
 
 const pending = new Map<string, Promise<Basemap>>();
+/** The box the served `wc-states` outlines are clipped to (the West Coast preset's). */
+const WC_OUTLINES: BBox = { minLon: -136, minLat: 27, maxLon: -104, maxLat: 53 };
 
 /** One load per key, shared while in flight; a failed load is forgotten so the next call retries. */
 function cached(key: string, make: () => Promise<Basemap>): Promise<Basemap> {
@@ -33,6 +36,18 @@ export function loadWorldBasemap(): Promise<Basemap> {
  */
 export function loadBasemapFor(api: ApiClient, region: ApiRegion): Promise<Basemap> {
   if (region.bbox === null) return loadWorldBasemap();
+  if (isMyRegionId(region.id)) {
+    // The world's 50 m land and countries, plus the state lines wherever the box reaches them.
+    if (!boxesOverlap(region.bbox, WC_OUTLINES)) return loadWorldBasemap();
+    return cached("world+wc", async () => {
+      const [world, states] = await Promise.all([loadWorldBasemap(), api.geo("wc-states")]);
+      const borders: MultiLineString = {
+        type: "MultiLineString",
+        coordinates: [...world.borders.coordinates, ...stateLines(states as Topo).coordinates],
+      };
+      return { land: world.land, borders };
+    });
+  }
   return cached(region.id, async () => {
     // The API serves one set of regional outlines, clipped to the West Coast preset.
     const [land, states] = await Promise.all([api.geo("wc-land"), api.geo("wc-states")]);

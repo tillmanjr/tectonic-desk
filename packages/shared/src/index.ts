@@ -7,6 +7,8 @@ export * from "./greatcircle.js";
 export * from "./space.js";
 export * from "./sun.js";
 export * from "./shakemap.js";
+export * from "./my-region.js";
+export * from "./depth.js";
 
 export type MechanismKind = "mt" | "fm";
 
@@ -41,6 +43,39 @@ export interface StoredEvent extends Event {
   lastSeen: Date;
   /** The event `updated` stamp at the last products fetch; null if never fetched. */
   detailCheckedUpdated: Date | null;
+  /**
+   * The origin's `depth-type`, normalised: null until a detail document is read,
+   * `none` when ComCat gives none (`NO_DEPTH_TYPE`).
+   */
+  depthType: string | null;
+}
+
+/** Which ingest wrote a revision (D-023). */
+export type RevisionSource = "feed" | "detail" | "backfill" | "reread";
+
+/**
+ * The origin and size an update replaced: the event's tracked fields as they
+ * stood, ComCat's stamp for them and the stamp that superseded them. A merge
+ * row names the event merged away and carries its last values.
+ */
+export interface EventRevision {
+  eventId: string;
+  /** The id the values belonged to when kept; unlike `eventId`, a merge never moves it. */
+  lineage: string;
+  source: RevisionSource;
+  mergedFrom: string | null;
+  supersededUpdated: Date;
+  byUpdated: Date;
+  seenAt: Date;
+  time: Date;
+  latitude: number;
+  longitude: number;
+  depthKm: number | null;
+  /** The depth type the event held then; null when unknown, or kept before types were (D-021). */
+  depthType: string | null;
+  mag: number | null;
+  magType: string | null;
+  status: string | null;
 }
 
 /** A moment tensor or first-motion focal mechanism product for an event. */

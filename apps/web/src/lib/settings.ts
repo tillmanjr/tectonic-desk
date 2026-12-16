@@ -16,6 +16,8 @@ export interface Settings {
   autoZoom: boolean;
   /** Whether a selected event's or volcano's side panel shows over a map in theater mode. */
   theaterDetails: boolean;
+  /** Settings → Labs: experimental features, each off until the reader turns it on. */
+  labs: { customRegions: boolean };
 }
 
 export type BeachballView = "flat" | "bowl";
@@ -28,6 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   glossaryOpen: "dblclick",
   autoZoom: true,
   theaterDetails: true,
+  labs: { customRegions: false },
 };
 const OPENS: readonly GlossaryOpen[] = ["dblclick", "click", "off"];
 const isOpen = (v: unknown): v is GlossaryOpen => OPENS.some((o) => o === v);
@@ -52,6 +55,7 @@ export function parseSettings(raw: string | null): Settings {
   }
   const root = isRecord(parsed) ? parsed : {};
   const cr = isRecord(root.cardRows) ? root.cardRows : {};
+  const labs = isRecord(root.labs) ? root.labs : {};
   return {
     cardRows: {
       alone: rowsOr(cr.alone, DEFAULT_SETTINGS.cardRows.alone),
@@ -69,6 +73,7 @@ export function parseSettings(raw: string | null): Settings {
       typeof root.theaterDetails === "boolean"
         ? root.theaterDetails
         : DEFAULT_SETTINGS.theaterDetails,
+    labs: { customRegions: labs.customRegions === true },
   };
 }
 

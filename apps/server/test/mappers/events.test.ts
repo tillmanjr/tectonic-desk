@@ -19,6 +19,7 @@ describe("event mappers", () => {
       firstSeen: seen,
       lastSeen: seen,
       detailCheckedUpdated: null,
+      depthType: "operator assigned",
       extra: 1,
     };
     const back = rowToEvent(row);
@@ -27,6 +28,7 @@ describe("event mappers", () => {
       firstSeen: seen,
       lastSeen: seen,
       detailCheckedUpdated: null,
+      depthType: "operator assigned",
     });
     expect(back).not.toHaveProperty("extra");
   });

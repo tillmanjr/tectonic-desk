@@ -1,9 +1,17 @@
 <script setup lang="ts">
-import { faultingStyle, planesOf, type ApiEventDetail, type ApiMechanism } from "@tectonic/shared";
-import { computed, ref, shallowRef, watch } from "vue";
+import {
+  depthStatus,
+  NO_DEPTH_TYPE,
+  faultingStyle,
+  planesOf,
+  type ApiEventDetail,
+  type ApiMechanism,
+} from "@tectonic/shared";
+import { computed, reactive, ref, shallowRef, watch } from "vue";
+import EventRevisions from "./EventRevisions.vue";
 import MechanismBlock from "./MechanismBlock.vue";
 import { ApiRequestError, errorMessage } from "../lib/api.js";
-import { depthClass, depthColor, DEPTH_LABEL } from "../lib/depth.js";
+import { chipStyle, depthClass, DEPTH_LABEL, isHollow } from "../lib/depth.js";
 import { mustRef } from "../lib/dom.js";
 import { ago, fmtCoord, fmtMag, fmtStamp, type Zone } from "../lib/format.js";
 import type { TermId } from "../lib/glossary.js";
@@ -36,6 +44,32 @@ const notFound = ref(false);
 const error = ref<string | null>(null);
 let seq = 0;
 
+interface DepthLookup {
+  type: string | null;
+  state: "loading" | "answered" | "failed";
+}
+/**
+ * Depth types looked up in ComCat, by event id and depth, so a late answer lands on its own
+ * event and an answer for a depth the catalog has since moved is not reused.
+ */
+const looked = reactive(new Map<string, DepthLookup>());
+
+const lookupKey = (d: ApiEventDetail): string => `${d.id}@${String(d.depthKm)}`;
+
+async function lookUpDepth(d: ApiEventDetail): Promise<void> {
+  if (d.depthType !== null || d.depthKm === null) return;
+  const key = lookupKey(d);
+  const have = looked.get(key);
+  if (have !== undefined && have.state !== "failed") return;
+  looked.set(key, { type: null, state: "loading" });
+  try {
+    const r = await api.depthType(d.id);
+    looked.set(key, { type: r.depthType, state: "answered" });
+  } catch {
+    looked.set(key, { type: null, state: "failed" });
+  }
+}
+
 async function load(id: string): Promise<void> {
   const token = ++seq;
   loading.value = true;
@@ -48,6 +82,7 @@ async function load(id: string): Promise<void> {
     if (token !== seq) return;
     detail.value = d;
     emit("loaded", d);
+    void lookUpDepth(d);
   } catch (e) {
     if (token !== seq) return;
     if (e instanceof ApiRequestError && e.status === 404) notFound.value = true;
@@ -66,6 +101,25 @@ watch(
   },
   { immediate: true },
 );
+
+/** The stored depth type, else the one the panel looked up; null while neither is known. */
+const depthTypeNow = computed(() => {
+  const d = mustRef(detail, "event detail");
+  return d.depthType ?? looked.get(lookupKey(d))?.type ?? null;
+});
+
+/** The depth line's notes: how ComCat fixed or computed the depth, or the rule when it doesn't say (D-021). */
+const depthNotes = computed(() => {
+  const d = mustRef(detail, "event detail");
+  const type = depthTypeNow.value;
+  const notes: string[] = [];
+  const status = depthStatus(d.depthKm, type);
+  if (status === "fixed") notes.push("fixed (operator assigned)");
+  if (status === "conventional") notes.push("conventional value, probably fixed");
+  if (status === "computed" && type !== null && type !== NO_DEPTH_TYPE) notes.push(type);
+  if (type === NO_DEPTH_TYPE) notes.push("ComCat gives no depth type");
+  return notes;
+});
 
 /** Read only while `detail` is set (the template gates on it), so a null here is a programming error. */
 const derived = computed(() => {
@@ -134,14 +188,20 @@ function describe(m: ApiMechanism): string {
         <dd>{{ fmtCoord(derived.d.latitude, derived.d.longitude) }}</dd>
         <dt><span v-term="'depth'">Depth</span></dt>
         <dd>
-          <span class="dchip" :style="{ background: depthColor(derived.d.depthKm) }"></span>
+          <span
+            class="dchip"
+            :class="{ hollow: isHollow(derived.d) }"
+            :style="chipStyle(derived.d)"
+          ></span>
           <template v-if="derived.d.depthKm !== null"
             >{{ derived.d.depthKm.toFixed(1) }} km · </template
-          >{{ DEPTH_LABEL[depthClass(derived.d.depthKm)] }}
+          >{{ DEPTH_LABEL[depthClass(derived.d.depthKm)]
+          }}<template v-for="n in depthNotes" :key="n"> · {{ n }}</template>
         </dd>
         <dt><span v-term="'event-id'">Event ID</span></dt>
         <dd>{{ derived.d.id }}</dd>
       </dl>
+      <EventRevisions :key="derived.d.id" :detail="derived.d" :depth-type="depthTypeNow" />
       <MechanismBlock
         v-if="derived.preferred !== null"
         data-tour="detail.mechanism"

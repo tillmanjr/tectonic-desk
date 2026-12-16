@@ -1,10 +1,12 @@
 import type {
   BBox,
+  EventRevision,
   StoredEvent,
   StoredMechanism,
   StoredVolcanoReport,
   StoredVolcanoStatus,
 } from "./index.js";
+import type { MyRegionId } from "./my-region.js";
 import type { AuroraFrameMeta, SpaceAlert, SpaceFlare, SpaceScales, SpaceSeries } from "./space.js";
 import type { ShakeMap } from "./shakemap.js";
 import type { GeneratedMovie, SunFrameMeta } from "./sun.js";
@@ -24,10 +26,23 @@ export interface ApiEvent extends Omit<
   mechanisms: ApiMechanism[];
 }
 
-/** One event with every mechanism product and the raw USGS feed properties. */
+/** A revision as the API sends it, within its event's detail. */
+export type ApiRevision = Omit<Json<EventRevision>, "eventId">;
+
+/** One event with every mechanism product, the raw USGS feed properties and its revisions, oldest first. */
 export interface ApiEventDetail extends Omit<Json<StoredEvent>, "raw"> {
   mechanisms: ApiMechanism[];
   usgs: Record<string, unknown>;
+  /** Absent from a response cached before revisions were sent. */
+  revisions?: ApiRevision[];
+}
+
+/**
+ * `GET /api/events/:id/depth-type`: the origin's depth type, `none` when ComCat gives none,
+ * null when ComCat's detail describes another depth than the stored one.
+ */
+export interface ApiDepthType {
+  depthType: string | null;
 }
 
 /** The filters applied to a request, after defaults. */
@@ -35,6 +50,8 @@ export interface ApiEventFilter {
   since: string;
   until: string | null;
   minMag: number | null;
+  minDepth: number | null;
+  maxDepth: number | null;
   bbox: BBox | null;
 }
 
@@ -108,7 +125,8 @@ export interface ApiEventList {
   query: ApiEventQuery;
 }
 
-export type RegionId = "global" | "wc";
+/** The presets, or a reader-defined region (stored in the browser, never served). */
+export type RegionId = "global" | "wc" | MyRegionId;
 
 export interface ApiRegion {
   id: RegionId;
@@ -133,6 +151,8 @@ export interface ApiRun {
   eventsSkipped: number;
   detailsFetched: number;
   mechanismsUpserted: number;
+  /** Stored events replaced by an event listing them as aliases; null on runs from before it was recorded. */
+  eventsMerged: number | null;
   error: string | null;
   detail: Record<string, unknown>;
 }

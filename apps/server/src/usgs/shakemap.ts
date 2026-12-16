@@ -4,7 +4,8 @@ import type { DetailDocument } from "./schema.js";
 
 /**
  * ShakeMap from an event's detail document: the preferred `shakemap` product and its medium
- * resolution MMI coverage (CoverageJSON, a regular CRS84 grid, about 150 × 150 nodes).
+ * resolution MMI coverage (CoverageJSON, a regular CRS84 grid whose size varies by event:
+ * 151 × 151 for us6000u1z5, 279 × 218 for nc75442207).
  */
 
 export const COVERAGE_FILE = "download/coverage_mmi_medium_res.covjson";

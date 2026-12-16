@@ -17,7 +17,15 @@ const list = (id: string, truncated = false) => ({
   events: [event({ id })],
   count: 1,
   truncated,
-  query: { since: "", until: null, minMag: null, bbox: null, limit: 1 },
+  query: {
+    since: "",
+    until: null,
+    minMag: null,
+    minDepth: null,
+    maxDepth: null,
+    bbox: null,
+    limit: 1,
+  },
 });
 
 const win = { since: "2026-10-01T00:00:00.000Z", until: "2026-10-05T23:59:59.999Z" };
@@ -96,6 +104,67 @@ describe("createCatalog", () => {
     expect(await c.setRegion("wc")).toBe(true);
     expect(api.events).toHaveBeenCalledTimes(1);
     expect(await c.setRegion("mars")).toBe(false);
+  });
+  it("serves the reader's regions beside the presets and reloads one that changes while active", async () => {
+    const api = fakeApi();
+    const c = createCatalog(api, now);
+    await c.init();
+    const mine = {
+      ...WC,
+      id: "my-a" as const,
+      name: "Mine",
+      bbox: { minLon: 170, minLat: -40, maxLon: -170, maxLat: -14 },
+    };
+    expect(await c.setRegion("my-a")).toBe(false);
+    c.setMine([mine]);
+    expect(c.mine.value).toEqual([mine]);
+    expect(await c.setRegion("my-a")).toBe(true);
+    expect(c.region.value?.name).toBe("Mine");
+    expect(vi.mocked(api.events).mock.calls.at(-1)?.[0]).toMatchObject({
+      bbox: "170,-40,-170,-14",
+    });
+    c.setMine([mine]);
+    expect(api.events).toHaveBeenCalledTimes(1);
+    c.setMine([{ ...mine, minMag: 3 }]);
+    await flush();
+    expect(api.events).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(api.events).mock.calls.at(-1)?.[0]).toMatchObject({ minMag: 3 });
+    c.setMine([{ ...mine, name: "Renamed", minMag: 3 }]);
+    await flush();
+    expect(api.events).toHaveBeenCalledTimes(2);
+    expect(c.region.value?.name).toBe("Renamed");
+    c.setMine([]);
+    expect(c.region.value).toBeNull();
+  });
+  it("#24 narrows the live and range lists to a scope, and counts the window from it", async () => {
+    const api = fakeApi({
+      events: vi.fn().mockResolvedValue({
+        events: [event({ id: "a" }), event({ id: "b" })],
+        count: 2,
+        truncated: false,
+        query: {},
+      }),
+      summary: vi.fn().mockResolvedValue({ by: "day", bins: [] }),
+    });
+    const c = createCatalog(api, now);
+    await c.init();
+    await c.setRegion("wc");
+    const scope = {
+      label: "near 1 fault · 10 km",
+      faultIds: ["55-c"],
+      keep: (e: { id: string }) => e.id === "a",
+    };
+    c.setScope(scope);
+    expect(c.scope.value).toBe(scope);
+    expect(c.events.value.map((e) => e.id)).toEqual(["a"]);
+    c.setRange(win);
+    await flush();
+    expect(c.windowEvents.value.map((e) => e.id)).toEqual(["a"]);
+    expect(c.windowTotal.value).toBe(1);
+    c.setScope(null);
+    expect(c.events.value.map((e) => e.id)).toEqual(["a", "b"]);
+    expect(c.windowEvents.value.map((e) => e.id)).toEqual(["a", "b"]);
+    expect(c.windowTotal.value).toBe(0);
   });
   it("filters the list and raises the floor with the magnitude minimum", async () => {
     const api = fakeApi({
@@ -257,14 +326,36 @@ describe("createCatalog", () => {
     });
     expect(api.summary).toHaveBeenCalledTimes(2);
     expect(c.floor.value).toBe(7);
-    c.setFilter({ ...EMPTY_FILTER, minMag: 6.5, maxDepth: 50 });
+    // Item 7: a depth range narrows the window's summary, grid and list too.
+    c.setFilter({ ...EMPTY_FILTER, minMag: 6.5, minDepth: 70, maxDepth: 300 });
     await flush();
-    expect(api.summary).toHaveBeenCalledTimes(2);
+    expect(api.summary).toHaveBeenCalledTimes(3);
+    expect(api.summary).toHaveBeenLastCalledWith({
+      ...win,
+      minMag: 6.5,
+      minDepth: 70,
+      maxDepth: 300,
+      bbox: "-136,27,-104,53",
+    });
+    expect(vi.mocked(api.events).mock.lastCall?.[0]).toMatchObject({ minDepth: 70, maxDepth: 300 });
+    // A magnitude ceiling stays a list-only refinement.
+    c.setFilter({ ...EMPTY_FILTER, minMag: 6.5, minDepth: 70, maxDepth: 300, maxMag: 8 });
+    await flush();
+    expect(api.summary).toHaveBeenCalledTimes(3);
+    c.setFilter({ ...EMPTY_FILTER, minMag: 6.5, maxDepth: 300 });
+    await flush();
+    expect(api.summary).toHaveBeenCalledTimes(4);
+    expect(api.summary).toHaveBeenLastCalledWith({
+      ...win,
+      minMag: 6.5,
+      maxDepth: 300,
+      bbox: "-136,27,-104,53",
+    });
     c.setRange(null);
     expect(c.stats.value).toBeNull();
     c.setFilter({ ...EMPTY_FILTER, minMag: 7 });
     await flush();
-    expect(api.summary).toHaveBeenCalledTimes(2);
+    expect(api.summary).toHaveBeenCalledTimes(4);
   });
   it("keeps the old window and reports the error when the grid fails", async () => {
     const api = raisedApi();

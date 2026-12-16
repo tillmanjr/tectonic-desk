@@ -1,4 +1,4 @@
-import type { ApiEvent } from "@tectonic/shared";
+import { isMyRegionId, type ApiEvent, type ApiRegion } from "@tectonic/shared";
 import { dateIn, type Zone } from "./format.js";
 
 /** Inclusive bounds; null means open. Dates are calendar days (YYYY-MM-DD) in the active zone. */
@@ -100,13 +100,20 @@ export interface DateSpan {
 export const DEFAULT_DAYS = 30;
 
 /**
- * The days actually queried, which the filter inputs show: each explicit bound,
- * else its default. The end defaults to today; the start to `DEFAULT_DAYS`
- * before today, pulled forward when an explicit end lies earlier than that.
+ * The default window for a region: a reader's region opens on the window it was defined with;
+ * the presets on `DEFAULT_DAYS` (their own `days` set only the summary tiles' window).
  */
-export function resolveDates(f: EventFilter, now: Date, zone: Zone): DateSpan {
+export const defaultDaysFor = (r: ApiRegion | null): number =>
+  r !== null && isMyRegionId(r.id) ? r.days : DEFAULT_DAYS;
+
+/**
+ * The days actually queried, which the filter inputs show: each explicit bound,
+ * else its default. The end defaults to today; the start to `days` before
+ * today, pulled forward when an explicit end lies earlier than that.
+ */
+export function resolveDates(f: EventFilter, now: Date, zone: Zone, days = DEFAULT_DAYS): DateSpan {
   const until = f.until ?? daysAgo(now, 0, zone);
-  const trailing = daysAgo(now, DEFAULT_DAYS, zone);
+  const trailing = daysAgo(now, days, zone);
   return { since: f.since ?? (trailing < until ? trailing : until), until };
 }
 

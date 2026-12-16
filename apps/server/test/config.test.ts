@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { ConfigError, loadConfig } from "../src/config.js";
 
-const valid = { DATABASE_URL: "postgres://u:p@localhost:5433/db" };
+const valid = { DATABASE_URL: "postgres://u:p@localhost:4712/db" };
 
 describe("loadConfig", () => {
   it("applies defaults", () => {
     const c = loadConfig(valid);
     expect(c).toEqual({
       DATABASE_URL: valid.DATABASE_URL,
-      PORT: 3000,
+      PORT: 4711,
       HOST: "127.0.0.1",
       LOG_LEVEL: "info",
       NODE_ENV: "development",
@@ -19,6 +19,8 @@ describe("loadConfig", () => {
       USGS_USER_AGENT: "tectonic-desk/0.0 (+local)",
       VOLCANO_STATUS_INTERVAL_MS: 900_000,
       VOLCANO_REPORTS_INTERVAL_MS: 21_600_000,
+      BACKFILL_SCHEDULE_ENABLED: true,
+      BACKFILL_REREAD_INTERVAL_MS: 3_600_000,
       SPACE_ENABLED: true,
       SPACE_FAST_INTERVAL_MS: 300_000,
       SPACE_EVENTS_INTERVAL_MS: 300_000,
@@ -84,6 +86,16 @@ describe("loadConfig", () => {
     expect(v.VOLCANO_REPORTS_INTERVAL_MS).toBe(600000);
     expect(() => loadConfig({ ...valid, VOLCANO_REPORTS_INTERVAL_MS: "1000" })).toThrow(
       /VOLCANO_REPORTS_INTERVAL_MS/,
+    );
+    const b = loadConfig({
+      ...valid,
+      BACKFILL_SCHEDULE_ENABLED: "false",
+      BACKFILL_REREAD_INTERVAL_MS: "600000",
+    });
+    expect(b.BACKFILL_SCHEDULE_ENABLED).toBe(false);
+    expect(b.BACKFILL_REREAD_INTERVAL_MS).toBe(600000);
+    expect(() => loadConfig({ ...valid, BACKFILL_REREAD_INTERVAL_MS: "1000" })).toThrow(
+      /BACKFILL_REREAD_INTERVAL_MS/,
     );
   });
 

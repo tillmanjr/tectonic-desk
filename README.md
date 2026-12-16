@@ -1,6 +1,6 @@
 # Tectonic Desk
 
-An earth-sciences dashboard: earthquakes now, volcanoes next, space weather considered after that.
+An earth-sciences dashboard: earthquakes, volcanoes and space weather.
 Written for a reader with formal geology training.
 
 ## Layout
@@ -20,12 +20,25 @@ Node 24, pnpm 10, Docker Desktop.
 
 ```bash
 pnpm install
-cp .env.example .env              # Postgres is exposed on host port 5433
+cp .env.example .env              # Postgres is exposed on host port 4712
 pnpm db:up
 pnpm db:migrate
 pnpm ingest backfill --days 90    # optional: load recent history (several minutes)
-pnpm dev                          # web on http://localhost:5173, API on http://127.0.0.1:3000
+pnpm dev                          # web on http://localhost:4710, API on http://127.0.0.1:4711
 ```
+
+### Ports
+
+The project uses the host block 4710–4713, so it can run beside other projects on the dev machine:
+
+| Port | Use                                                      |
+| ---- | -------------------------------------------------------- |
+| 4710 | Vite dev server (`strictPort`: fails rather than moving) |
+| 4711 | API (`PORT`)                                             |
+| 4712 | Postgres container on the host                           |
+| 4713 | the local `prod` profile stack (nginx)                   |
+
+Inside containers the usual ports stay (Postgres 5432, server 3000, nginx 80).
 
 ## Ingest
 
@@ -42,10 +55,14 @@ The server polls USGS while it runs (`INGEST_ENABLED`, default true):
   `ingest_runs`.
 - History is loaded with `pnpm ingest backfill`, newest first, in calendar-month windows
   (calendar years before 1970). A window that ended more than 30 days before the run is
-  recorded in `catalog_windows` once loaded and is never fetched again (`--force` overrides);
-  younger windows are reloaded each run because USGS still revises them. Page requests pause
-  one second apart and back off on 429 and 5xx. `GET /api/catalog/coverage` reports the frozen
-  spans.
+  recorded in `catalog_windows` once loaded and is not fetched again by a manual run
+  (`--force` overrides); younger windows are reloaded each run because USGS still revises them.
+  Page requests pause one second apart and back off on 429 and 5xx. `GET /api/catalog/coverage`
+  reports the frozen spans.
+- A scheduled re-read (`BACKFILL_SCHEDULE_ENABLED`, every `BACKFILL_REREAD_INTERVAL_MS`, default
+  1 h) keeps every recorded range current: windows not yet frozen daily, frozen windows that
+  ended within three years weekly, older ones every 30 days, at most six frozen windows a pass.
+  It counts stored events ComCat no longer returns but deletes nothing.
 - `last_seen` is bumped at most once an hour per event, so polling a quiet catalogue does not
   rewrite it. An event whose USGS `ids` list names an id already stored replaces that row.
 
@@ -87,23 +104,23 @@ All routes return JSON. Bad input is 400 `{ error, issues: [{ path, message }] }
 id or path is 404 `{ error }`, anything else is 500 `{ error }`. Successful responses carry a
 short `Cache-Control`.
 
-| Route                             | Returns                                                                                                                                                                                                                                     |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/health`                 | `{ status, db }`, 503 when the database does not answer                                                                                                                                                                                     |
-| `GET /api/regions`                | the view presets: id, name, subtitle, minMag, days, bbox                                                                                                                                                                                    |
-| `GET /api/events`                 | `{ events, count, truncated, query }`; each event carries its preferred mechanism per kind                                                                                                                                                  |
-| `GET /api/events/:id`             | the event with every mechanism product and the raw USGS properties as `usgs`                                                                                                                                                                |
-| `GET /api/status`                 | catalog totals, latest ingest run per kind, last successful feed time                                                                                                                                                                       |
-| `GET /api/runs`                   | ingest run history, `?kind=feed_day\|feed_week\|backfill\|details&limit=N`                                                                                                                                                                  |
-| `GET /api/events/count`           | `{ count, query }` under the list filters                                                                                                                                                                                                   |
-| `GET /api/events/summary`         | `{ by, bins, query }`: per day, month or year (`by=`, default by span) with the largest magnitude and magnitude-class counts                                                                                                                |
-| `GET /api/events/grid`            | `{ cell, cells, query }`: counts per `cell`-degree square (0.25, 0.5, 1, 2 or 5)                                                                                                                                                            |
-| `GET /api/catalog/coverage`       | `{ spans }`: contiguous frozen backfill windows per magnitude floor and bbox                                                                                                                                                                |
-| `GET /api/geo/:name`              | `plates`, `wc-land`, `wc-states` from `apps/server/data/geo`, with an ETag                                                                                                                                                                  |
-| `GET /api/space/now`              | the latest reading per space weather series with its source, the NOAA scales from yesterday to D+3, the newest flare and alert                                                                                                              |
-| `GET /api/space/window`           | `?from=&to=` (ISO instants, `to` defaults to now, 93 days at most): `samples` per series as `[ms, value]` pairs, raw up to 25 hours and otherwise thinned to one shared bucket (`bucketSeconds`), with the flares, alerts and scales inside |
-| `GET /api/space/aurora`           | the aurora frames of the last 72 hours, newest last, without grids (observation and forecast times, hemispheric power)                                                                                                                      |
-| `GET /api/space/aurora/:observed` | one frame by its observation time with `grid`, the 65,160-byte OVATION probability grid (longitude-major, 0..100) as base64; cached an hour                                                                                                 |
+| Route                             | Returns                                                                                                                                                                                                                                                                                 |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/health`                 | `{ status, db }`, 503 when the database does not answer                                                                                                                                                                                                                                 |
+| `GET /api/regions`                | the view presets: id, name, subtitle, minMag, days, bbox                                                                                                                                                                                                                                |
+| `GET /api/events`                 | `{ events, count, truncated, query }`; each event carries its preferred mechanism per kind                                                                                                                                                                                              |
+| `GET /api/events/:id`             | the event with every mechanism product and the raw USGS properties as `usgs`                                                                                                                                                                                                            |
+| `GET /api/status`                 | catalog totals, latest ingest run per kind, last successful feed time                                                                                                                                                                                                                   |
+| `GET /api/runs`                   | ingest run history, `?kind=feed_day\|feed_week\|backfill\|details&limit=N`                                                                                                                                                                                                              |
+| `GET /api/events/count`           | `{ count, query }` under the list filters                                                                                                                                                                                                                                               |
+| `GET /api/events/summary`         | `{ by, bins, query }`: per day, month or year (`by=`, default by span) with the largest magnitude and magnitude-class counts                                                                                                                                                            |
+| `GET /api/events/grid`            | `{ cell, cells, query }`: counts per `cell`-degree square (0.25, 0.5, 1, 2 or 5)                                                                                                                                                                                                        |
+| `GET /api/catalog/coverage`       | `{ spans }`: contiguous frozen backfill windows per magnitude floor and bbox                                                                                                                                                                                                            |
+| `GET /api/geo/:name`              | `plates`, `wc-land`, `wc-states` from `apps/server/data/geo`, with an ETag                                                                                                                                                                                                              |
+| `GET /api/space/now`              | the latest reading per space weather series with its source, the NOAA scales from yesterday to D+3, the newest flare and alert                                                                                                                                                          |
+| `GET /api/space/window`           | `?from=&to=` (ISO instants, `to` defaults to now, 100 years at most; flares, alerts and scales within 93 days): `samples` per series as `[ms, value]` pairs, raw up to 25 hours and otherwise thinned to one shared bucket (`bucketSeconds`), with the flares, alerts and scales inside |
+| `GET /api/space/aurora`           | the aurora frames of the last 72 hours, newest last, without grids (observation and forecast times, hemispheric power)                                                                                                                                                                  |
+| `GET /api/space/aurora/:observed` | one frame by its observation time with `grid`, the 65,160-byte OVATION probability grid (longitude-major, 0..100) as base64; cached an hour                                                                                                                                             |
 
 `GET /api/events` filters: `since` and `until` (ISO 8601 date-time or `YYYY-MM-DD`; `since`
 defaults to seven days ago), `minMag`, `bbox=minLon,minLat,maxLon,maxLat` (minLon > maxLon
@@ -113,23 +130,26 @@ Types for every response are in `packages/shared/src/api.ts`.
 ## Front end
 
 `apps/web` is the Vue 3 + Vite port of the prototype. `pnpm dev` runs the server and Vite together;
-the page is at http://localhost:5173 and `/api` is proxied to port 3000.
+the page is at http://localhost:4710 and `/api` is proxied to port 4711.
 
 - `/` lands on Active Earth; `/earthquakes` is the Global earthquake view and `/earthquakes/wc` the
-  West Coast one (older `/wc` links redirect there); `?event=<id>` opens the detail panel, so links
-  are shareable.
+  West Coast one (older `/wc` links redirect there); your own regions are `/<page>/my-…`, on the
+  pages their content fits, in the browser that holds them; `?event=<id>` opens the detail panel,
+  so links are shareable.
 - The status line polls `GET /api/status` every minute and refetches the catalog when a feed sync
   has landed. It turns amber after 30 minutes without a sync and red when the API is unreachable.
 - The header's `⚙` button opens a settings menu that holds the time zone (UTC or the browser's zone, kept in the URL as
   `?tz=local`) and the theme, which follows the system by default and cycles auto, light, dark.
 - The focal-mechanism math lives in `packages/shared`; only the canvas raster is in the web app.
 - The filter bar above the map narrows magnitude and depth (inclusive, either bound optional) for
-  the map, catalog and charts; the summary tiles and major events stay unfiltered. Filters live in
+  the map, catalog and charts (on a loaded window the depth range also narrows the overview bars
+  and Density shading); the summary tiles and major events stay unfiltered (a region's
+  near-fault choice narrows them too). Filters live in
   the URL (`minMag`, `maxMag`, `minDepth`, `maxDepth`); the magnitude minimum cannot go below the
   view's floor, and the b-value's Mc rises with it.
 - A window (a length, from, to; inclusive calendar days) loads that span from the server for the
   map, catalog and charts. The inputs always show the window in force: "from" defaults to thirty
-  days before today and "to" to today, and the magnitude minimum shows the view's floor; Reset
+  days before today on Global and West Coast, or to your own region's window, and "to" to today, and the magnitude minimum shows the view's floor; Reset
   returns to those defaults; only explicit bounds go in the URL (`since`, `until`). Dates reach
   back to 1900-01-01. The length select reads the dates (30 or 90 days, 1, 10 or 50 years, since
   1900, else Custom); picking a length sets "from" that far before "to", and changing "to" while a
@@ -153,6 +173,14 @@ the page is at http://localhost:5173 and `/api` is proxied to port 3000.
   bars, one map with the volcano triangles under the earthquake markers and both legends, then the
   earthquake table and charts followed by the volcano table and charts. One selection is open at a
   time: picking a quake closes the volcano panel and vice versa.
+- **Your own regions** (a Labs feature: Settings → Labs → Custom regions, off by default).
+  `＋` beside the region tabs defines a region: a box (drawn on the map or
+  typed, and it may cross 180°), what it shows (everything, earthquakes or volcanoes), a magnitude
+  floor and a window it opens on, and optionally the West Coast Quaternary fault sections whose
+  nearby earthquakes it keeps (epicentre to surface trace; dip ignored) or chosen volcanoes. Saved
+  in the browser only (`localStorage`, `tectonic.regions`), with export and import; two tabs
+  inline (pinned first, then recent), the rest under `More`. Each has its own map pin, and the
+  status line says when its window reaches back past the box's backfilled record.
 - **Marked events.** `☆ Mark` under the name in either detail panel saves the view (page, region,
   window, filters and selection) under a name of your choosing, in the browser only
   (`localStorage`, `tectonic.marks`); nothing is sent anywhere. `Marks · N` in the header opens
@@ -200,7 +228,8 @@ the page is at http://localhost:5173 and `/api` is proxied to port 3000.
   shaded at its forecast time under the bands, with a swatch row and the time in the legend; a
   frame chosen on the Space page is the one the maps show.
 - **Field overlays.** `Field` in the map toolbar draws a gravity or magnetic anomaly raster under
-  the line work, on every map page, off by default. Gravity is the Scripps free-air anomaly on
+  the line work, on every map page, off by default (not on your own regions: the select is
+  disabled there, with the reason). Gravity is the Scripps free-air anomaly on
   the global view (EGM2008 over land, clipped at ±120 mGal) and the USGS DDS-9 isostatic residual
   on the West Coast view (conterminous US only, ±80 mGal); magnetic is the EMAG2v3 total-field
   anomaly at 4 km on both views, on an equalised ramp. The legend gains the ramp, its ticks and a
@@ -228,13 +257,14 @@ the page is at http://localhost:5173 and `/api` is proxied to port 3000.
   the window at the floor in force; if the total fits, every event is loaded, otherwise the marker
   floor is raised to M5, M6 or M7 (the lowest band that fits) and the page says so under the Refine
   bar and in the map's count line. In that overview mode the map offers a Density toggle (off by
-  default) that shades `GET /api/events/grid` cells (2° globally, 0.5° on the West Coast) under
+  default) that shades `GET /api/events/grid` cells (2° globally, 0.5° on regional views) under
   the markers, the time chart shows events per day, month or year with the largest magnitude in
   each, and the table and magnitude charts use the raised floor (the b-value's Mc follows it).
 - The time chart marks the breaks in the record whenever they fall inside the window: 1964 (WWSSN,
   ISC), 1973 (NEIC PDE enters ComCat) and 1976 (Global CMT). A step in the counts at those lines is
   detection, not seismicity.
-- The West Coast view draws the USGS Quaternary Fault and Fold Database under the plate
+- The West Coast view, and any of your own regions whose box reaches the West Coast fault data,
+  draws the USGS Quaternary Fault and Fold Database under the plate
   boundaries, coloured by age of last movement in the USGS convention (historic red through
   Quaternary grey) and solid, dashed or dotted by mapping certainty. A toolbar checkbox and menu pick
   which age classes are shown (all, none or any subset; the default is the historic and latest
@@ -296,7 +326,7 @@ each status poll.
 ### Locally
 
 `docker compose --profile prod up --build -d` builds and runs Postgres, the API (with ingest) and
-nginx serving the built front end on http://localhost:8080 (`/api` is proxied). The server runs
+nginx serving the built front end on http://localhost:4713 (`/api` is proxied). The server runs
 migrations on start. `docker compose --profile prod down` stops everything; the data volume is kept.
 
 ### Production: tectonicdesk.org on a DigitalOcean droplet
@@ -390,10 +420,10 @@ trusts Cloudflare's ranges, nginx takes the client from `X-Forwarded-For`, and t
 
 | Script                                         | What it does                                                                                                                                                                       |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                                     | server and web together (Vite on 5173, API on 3000)                                                                                                                                |
+| `pnpm dev`                                     | server and web together (Vite on 4710, API on 4711)                                                                                                                                |
 | `pnpm dev:server` / `dev:web`                  | one of them                                                                                                                                                                        |
 | `pnpm test`                                    | all tests; integration tests need Docker (Testcontainers)                                                                                                                          |
-| `pnpm test:coverage`                           | tests with 100% thresholds on server and shared                                                                                                                                    |
+| `pnpm test:coverage`                           | tests with 100% thresholds on server, shared and web                                                                                                                               |
 | `pnpm lint` / `pnpm format`                    | ESLint (type-aware) / Prettier                                                                                                                                                     |
 | `pnpm typecheck`                               | tsc across the workspace                                                                                                                                                           |
 | `pnpm build`                                   | compile shared, server and web to their `dist/`                                                                                                                                    |
@@ -428,3 +458,13 @@ step when a source is added.
 | Sun images                      | NASA Solar Dynamics Observatory latest frames (AIA 193, 304, 171; HMI intensitygram and magnetogram), sdo.gsfc.nasa.gov                                       | Not copyrighted; credit "Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams" |
 | Coronagraphs                    | SOHO LASCO C2 and C3 realtime frames, soho.nascom.nasa.gov                                                                                                    | Credit "SOHO (ESA & NASA)"                                                             |
 | Aurora oval                     | NOAA SWPC OVATION Prime (2013) aurora probability grid and hemispheric power (services.swpc.noaa.gov)                                                         | US public domain; show the observation and forecast times                              |
+
+## Development workflow
+
+This repo uses the ai-rules tooling (`.ai-rules.json`). Activate the git hooks once per clone:
+
+```
+git config core.hooksPath .githooks
+```
+
+Pre-push runs the same checks as CI (`pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test:coverage`, `pnpm build`) and blocks on failure. The full run takes over a minute, long enough for GitHub to drop the waiting push connection, so run the checks first and then push: a pass on a clean tree is recorded, and pushing that commit does not rerun them (`node <ai-rules>/tools/prepush/prepush.ts && git push`). Status: `docs/STATUS.md`; decisions: `docs/decisions.md`; operations: `docs/operations.md`; testing notes: `docs/testing.md`.

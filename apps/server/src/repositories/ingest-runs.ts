@@ -1,5 +1,5 @@
 import type { RunKind } from "@tectonic/shared";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { ingestRuns, type IngestRunRow } from "../db/schema.js";
 
@@ -21,6 +21,7 @@ export interface RunResult {
   eventsSkipped?: number;
   detailsFetched?: number;
   mechanismsUpserted?: number;
+  eventsMerged?: number;
 }
 
 export async function startRun(
@@ -55,6 +56,7 @@ export async function finishRun(
       eventsSkipped: result.eventsSkipped ?? 0,
       detailsFetched: result.detailsFetched ?? 0,
       mechanismsUpserted: result.mechanismsUpserted ?? 0,
+      eventsMerged: result.eventsMerged ?? 0,
     })
     .where(eq(ingestRuns.id, id));
 }
@@ -103,6 +105,30 @@ export async function latestRuns(db: Db): Promise<Record<RunKind, IngestRunRow |
   };
   for (const row of rows) out[row.kind] = row;
   return out;
+}
+
+/**
+ * True when a successful scheduled re-read finished since `since` and listed
+ * the range among its unsettled ones (`detail.unsettled`).
+ */
+export async function unsettledReadSince(
+  db: Db,
+  range: { minMag: number | null; bbox: string | null },
+  since: Date,
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: ingestRuns.id })
+    .from(ingestRuns)
+    .where(
+      and(
+        eq(ingestRuns.kind, "backfill"),
+        eq(ingestRuns.ok, true),
+        gte(ingestRuns.finishedAt, since),
+        sql`${ingestRuns.detail} @> ${JSON.stringify({ unsettled: [range] })}::jsonb`,
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
 }
 
 /** Latest finish time of a successful feed_day or feed_week run; null if none. */

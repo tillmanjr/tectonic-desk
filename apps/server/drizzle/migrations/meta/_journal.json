@@ -43,6 +43,34 @@
       "when": 1792931672752,
       "tag": "0005_cute_madelyne_pryor",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797389969022,
+      "tag": "0006_damp_domino",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797401771359,
+      "tag": "0007_lonely_mesmero",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797447443045,
+      "tag": "0008_amusing_hellion",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797459829180,
+      "tag": "0009_late_morph",
+      "breakpoints": true
     }
   ]
 }

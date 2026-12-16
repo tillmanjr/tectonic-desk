@@ -10,10 +10,21 @@ import {
   mergeDocuments,
   parseMarks,
   reportText,
+  thumbFrameFor,
   type Mark,
   type MarkDraft,
   type MarksDocument,
 } from "../../src/lib/marks.js";
+import { GLOBAL, WC } from "../support/events.js";
+
+describe("thumbFrameFor", () => {
+  it("#29 draws a West Coast thumbnail for the West Coast view only, the world for any other", () => {
+    expect(thumbFrameFor(WC)).toBe("wc");
+    expect(thumbFrameFor(GLOBAL)).toBe("world");
+    expect(thumbFrameFor(null)).toBe("world");
+    expect(thumbFrameFor({ ...WC, id: "my-japan" })).toBe("world");
+  });
+});
 
 const quake: MarkDraft = {
   kind: "event",

@@ -14,12 +14,17 @@ describe("createApiClient", () => {
     const fetchFn = vi.fn().mockResolvedValue(response(200, { ok: 1 }));
     const api = createApiClient(fetchFn);
     await api.regions();
+    await api.coverage();
+    expect(fetchFn.mock.calls.at(-1)?.[0]).toBe("/api/catalog/coverage");
+    fetchFn.mockClear();
+    await api.regions();
     await api.events({ since: "2026-10-06T00:00:00.000Z", minMag: 4.5, limit: 2000 });
     await api.events({ since: "2026-10-01", until: "2026-10-02", bbox: "-136,27,-104,53" });
     await api.summary({ since: "2026-10-01", until: "2026-10-02", minMag: 4.5 });
     await api.grid({ since: "2026-10-01", bbox: "-136,27,-104,53", cell: 0.5 });
     await api.event("us 1");
     await api.shakemap("us 1");
+    await api.depthType("us 1");
     await api.status();
     await api.geo("plates");
     await api.volcanoStatus();
@@ -46,6 +51,7 @@ describe("createApiClient", () => {
       "/api/events/grid?since=2026-10-01&bbox=-136%2C27%2C-104%2C53&cell=0.5",
       "/api/events/us%201",
       "/api/events/us%201/shakemap",
+      "/api/events/us%201/depth-type",
       "/api/status",
       "/api/geo/plates",
       "/api/volcanoes/status",

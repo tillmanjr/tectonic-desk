@@ -17,6 +17,7 @@ import {
   ORIENTATION,
 } from "../../src/lib/tour-steps.js";
 import { DEEP_DIVES, TOURS } from "../../src/lib/tour-catalog.js";
+import { DEFAULT_SETTINGS } from "../../src/lib/settings.js";
 import type { StepContext, Tour } from "../../src/lib/tour.js";
 import { fakeContext, fakeMap } from "../support/tour.js";
 
@@ -30,6 +31,24 @@ async function run(tour: Tour, id: string, ctx: StepContext): Promise<void> {
   await s.enter?.(ctx);
   await s.leave?.(ctx);
 }
+
+describe("custom regions in the tours (#32)", () => {
+  it("files a deep dive under Refine that is candid about the fault distance", () => {
+    const dive = DEEP_DIVES.find((t) => t.id === "refine-my-regions");
+    expect(dive?.deep?.area).toBe("Refine");
+    expect(dive?.pageFor("space")).toBe("earthquakes");
+    const text = dive?.steps.map((s) => s.body).join(" ") ?? "";
+    expect(text).toContain("this browser only");
+    expect(text).toContain("ignores dip");
+    expect(text).toContain("Settings → Labs");
+    // The orientation tour names ＋ only while the Labs toggle is on.
+    const regions = ORIENTATION.steps.find((s) => s.id === "regions");
+    expect(regions?.body).not.toContain("＋");
+    const off = { ...DEFAULT_SETTINGS, labs: { customRegions: false } };
+    expect(regions?.extra?.(off)).toBeNull();
+    expect(regions?.extra?.({ ...off, labs: { customRegions: true } })).toContain("＋");
+  });
+});
 
 describe("tour content", () => {
   it("gives every step a unique id, a title and text, and runs the map tour off the Space page", () => {

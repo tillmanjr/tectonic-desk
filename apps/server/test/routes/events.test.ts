@@ -69,6 +69,8 @@ describe.skipIf(!docker)("events routes", () => {
         since: "2026-10-06T12:00:00.000Z",
         until: null,
         minMag: null,
+        minDepth: null,
+        maxDepth: null,
         bbox: null,
         limit: 500,
       },
@@ -102,7 +104,14 @@ describe.skipIf(!docker)("events routes", () => {
     expect(count.headers["cache-control"]).toBe("public, max-age=60");
     expect(count.json<ApiEventCount>()).toEqual({
       count: 2,
-      query: { since: daysAgo(7).toISOString(), until: null, minMag: 3, bbox: null },
+      query: {
+        since: daysAgo(7).toISOString(),
+        until: null,
+        minMag: 3,
+        minDepth: null,
+        maxDepth: null,
+        bbox: null,
+      },
     });
     expect((await get("/api/events/count?limit=5")).statusCode).toBe(400);
 
@@ -147,6 +156,30 @@ describe.skipIf(!docker)("events routes", () => {
     expect(typeof d.firstSeen).toBe("string");
     expect(d.detailCheckedUpdated).toBeNull();
     expect(d).not.toHaveProperty("raw");
+    expect(d.revisions).toEqual([]);
+  });
+
+  it("lists an event's revisions oldest first with ISO stamps (revision history R4)", async () => {
+    const a = makeEvent({
+      id: "a",
+      time: daysAgo(1),
+      mag: 5.5,
+      latitude: -18.7,
+      longitude: -175.1,
+    });
+    await upsertEvents(t.db, [{ ...a, mag: 5.7, updated: new Date(a.updated.getTime() + 60_000) }]);
+    const d = (await app.inject({ method: "GET", url: "/api/events/a" })).json<ApiEventDetail>();
+    expect(d.revisions).toEqual([
+      expect.objectContaining({
+        source: "feed",
+        mergedFrom: null,
+        mag: 5.5,
+        supersededUpdated: a.updated.toISOString(),
+        byUpdated: new Date(a.updated.getTime() + 60_000).toISOString(),
+      }),
+    ]);
+    expect(d.revisions?.[0]).not.toHaveProperty("eventId");
+    expect(typeof d.revisions?.[0]?.seenAt).toBe("string");
   });
 
   it("404s an unknown event", async () => {

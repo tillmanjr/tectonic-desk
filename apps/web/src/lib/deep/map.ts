@@ -68,7 +68,7 @@ export const MAP_LAYERS: Tour = {
     {
       id: "legend",
       title: "The legend",
-      body: "The depth classes with their colours, the marker sizes at the magnitude floor in force, how beachballs are shaded, and a row for each layer that is on: the plate classes, the fault ages, the field's ramp, the aurora probabilities, the ShakeMap intensities. On a touch screen it adds how to move the map.",
+      body: "The depth classes with their colours, the marker sizes at the magnitude floor in force, how beachballs are shaded, and a row for each layer that is on: the plate classes, the fault ages, the field's ramp, the aurora probabilities, the ShakeMap intensities, and hollow markers for fixed or conventional depths. On a touch screen it adds how to move the map.",
       targets: ["map.legend"],
     },
     {
@@ -437,7 +437,7 @@ export const MAP_PIN: Tour = {
     {
       id: "intro",
       title: "Your pin",
-      body: "One pin of your own on each map view, Global and West Coast, kept in this browser: a field site, a station, home. This deep dive opens the pin bar but leaves your pin to you.",
+      body: "One pin of your own on each map view (Global, West Coast and each of your own regions), kept in this browser: a field site, a station, home. This deep dive opens the pin bar but leaves your pin to you.",
       targets: ["map.pin"],
     },
     {
@@ -473,7 +473,7 @@ export const MAP_PIN: Tour = {
     {
       id: "recent",
       title: "Recent",
-      body: "Recent lists your last 24 placements, from both views, each with when it was placed, its name, coordinates and view. A pin moved or removed keeps its entry.",
+      body: "Recent lists your last 24 placements, from every view, each with when it was placed, its name, coordinates and view. A pin moved or removed keeps its entry.",
       targets: ["map.pinbar"],
       enter: pinBar,
     },

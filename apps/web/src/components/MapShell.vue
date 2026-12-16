@@ -18,11 +18,15 @@ import type { AuroraLegend } from "../lib/aurora-map.js";
 import type { DensityLegend } from "../lib/density.js";
 import { AGE_CODES, FAULT_AGES } from "../lib/faults.js";
 import { meridianLine } from "../lib/centre.js";
-import { FIELD_CHOICES, viewOf } from "../lib/fields.js";
+import { FIELD_CHOICES } from "../lib/fields.js";
+import { pinViewOf } from "../lib/pins.js";
 import { pathOf } from "../lib/geo.js";
 import { fmtClock } from "../lib/format.js";
 import { vHint } from "../lib/hint.js";
-import { AURORA, useInjected, ZONE } from "../lib/keys.js";
+import { AURORA, REGION_DRAFT, useInjected, ZONE } from "../lib/keys.js";
+import { boxRing } from "../lib/box-draw.js";
+import { isMyRegionId, type BBox } from "@tectonic/shared";
+import MapDraftBox from "./MapDraftBox.vue";
 import type { MapView } from "../lib/mapview.js";
 import { TOUR } from "../lib/tour.js";
 
@@ -56,6 +60,27 @@ const aurora = useInjected(AURORA);
 const zone = useInjected(ZONE);
 // A running tour reaches this map through the runner while it is on screen.
 const tour = inject(TOUR, null);
+/** Present while the region form is open: the map then draws its box instead of panning. */
+const draft = useInjected(REGION_DRAFT);
+/** A reader's region draws its box faintly, so the edge of the query is visible. */
+const regionBox = computed(() => {
+  const r = mv.view.value.region;
+  return r.bbox === null || !isMyRegionId(r.id)
+    ? ""
+    : pathOf(mv.view.value.path, { type: "Polygon", coordinates: [boxRing(r.bbox)] });
+});
+function setDraft(b: BBox): void {
+  draft.set(b);
+}
+/** Why the Field select is off, or the usual description while it is on. */
+const fieldHint = computed(() => {
+  if (mv.fieldAvailable.value) {
+    return "Underlays a potential-field anomaly grid: free-air gravity (isostatic residual onshore in the West Coast view) or the EMAG2v3 total-field magnetic anomaly. The legend gives the source and the colour ramp.";
+  }
+  return isMyRegionId(mv.view.value.region.id)
+    ? "The field grids are drawn for the Global and West Coast views only, not for your own regions."
+    : "The field grids are drawn for the map centred on 150°E only. Turn the Centre back to 150°E (↺) to see them; your choice is kept.";
+});
 onMounted(() => {
   tour?.attachMap(mv);
 });
@@ -157,14 +182,7 @@ const auroraLegend = computed<AuroraLegend | null>(() => {
           </div>
         </div>
       </div>
-      <label
-        v-hint="
-          mv.fieldAvailable.value
-            ? 'Underlays a potential-field anomaly grid: free-air gravity (isostatic residual onshore in the West Coast view) or the EMAG2v3 total-field magnetic anomaly. The legend gives the source and the colour ramp.'
-            : 'The field grids are drawn for the map centred on 150°E only. Turn the Centre back to 150°E (↺) to see them; your choice is kept.'
-        "
-        class="fieldpick"
-        data-tour="map.field"
+      <label v-hint="fieldHint" class="fieldpick" data-tour="map.field"
         >Field
         <select
           v-model="mv.field.value"
@@ -202,7 +220,7 @@ const auroraLegend = computed<AuroraLegend | null>(() => {
       </button>
       <button
         v-hint="
-          'Drops your own pin on this map view (one each for Global and West Coast), kept in this browser. Click the map to place it; press and hold the pin to move it. The bar lists recent placements.'
+          'Drops your own pin on this map view (one each for Global, West Coast and each of your own regions), kept in this browser. Click the map to place it; press and hold the pin to move it. The bar lists recent placements.'
         "
         type="button"
         class="sectionbtn pinbtn"
@@ -258,7 +276,7 @@ const auroraLegend = computed<AuroraLegend | null>(() => {
       v-if="mv.pin.open.value"
       data-tour="map.pinbar"
       :tool="mv.pin"
-      :view="viewOf(mv.view.value.frame.global)"
+      :view="pinViewOf(mv.view.value.region)"
     />
     <slot name="bar"></slot>
     <div class="mapstage" data-tour="map.stage">
@@ -450,6 +468,21 @@ const auroraLegend = computed<AuroraLegend | null>(() => {
               :holding="false"
               :lifted="false"
               ghost
+            />
+            <path
+              v-if="regionBox !== ''"
+              class="regionbox"
+              :d="regionBox"
+              :stroke-width="1.5 / mv.transform.value.k"
+            />
+            <MapDraftBox
+              v-if="draft.box.value !== null"
+              :frame="mv.view.value.frame"
+              :path="mv.view.value.path"
+              :k="mv.transform.value.k"
+              :box="draft.box.value"
+              :invert="mv.invertPointer"
+              @draw="setDraft"
             />
           </g>
         </svg>

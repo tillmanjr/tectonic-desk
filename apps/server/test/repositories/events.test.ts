@@ -5,6 +5,7 @@ import {
   listDetailCandidates,
   listEvents,
   markDetailChecked,
+  storeDepthType,
   upsertEvents,
 } from "../../src/repositories/events.js";
 import { upsertMechanism } from "../../src/repositories/mechanisms.js";
@@ -52,7 +53,7 @@ describe.skipIf(!docker)("events repository", () => {
     expect(await getEvent(t.db, "nope")).toBeNull();
   });
 
-  it("updates when the incoming revision is newer or equal, skips when older", async () => {
+  it("updates when the incoming revision is newer, skips when equal or older", async () => {
     const e = makeEvent({ updated: new Date("2026-10-12T06:00:00Z"), mag: 5.5 });
     await upsertEvents(t.db, [e]);
 
@@ -65,14 +66,20 @@ describe.skipIf(!docker)("events repository", () => {
     });
     expect((await getEvent(t.db, e.id))?.mag).toBe(5.6);
 
+    // The same `updated` is the same revision: the row is not rewritten.
+    const xmin = async () =>
+      (await t.db.execute<{ xmin: string }>(sql`select xmin::text from events where id = ${e.id}`))
+        .rows[0]?.xmin;
+    const before = await xmin();
     const same = { ...newer, mag: 5.7 };
     expect(await upsertEvents(t.db, [same])).toEqual({
       inserted: 0,
-      updated: 1,
-      skipped: 0,
+      updated: 0,
+      skipped: 1,
       merged: 0,
     });
-    expect((await getEvent(t.db, e.id))?.mag).toBe(5.7);
+    expect((await getEvent(t.db, e.id))?.mag).toBe(5.6);
+    expect(await xmin()).toBe(before);
 
     const older = { ...e, mag: 9.9 };
     expect(await upsertEvents(t.db, [older])).toEqual({
@@ -81,7 +88,32 @@ describe.skipIf(!docker)("events repository", () => {
       skipped: 1,
       merged: 0,
     });
-    expect((await getEvent(t.db, e.id))?.mag).toBe(5.7);
+    expect((await getEvent(t.db, e.id))?.mag).toBe(5.6);
+  });
+
+  it("stores a depth type and clears it when a revision moves the depth (F5, F7)", async () => {
+    const e = makeEvent({ depthKm: 33, updated: new Date("2026-10-12T06:00:00Z") });
+    await upsertEvents(t.db, [e]);
+    expect((await getEvent(t.db, e.id))?.depthType).toBeNull();
+    // A type read for another depth is not stored.
+    await storeDepthType(t.db, [e.id], "from location", 12);
+    expect((await getEvent(t.db, e.id))?.depthType).toBeNull();
+    await storeDepthType(t.db, [e.id, "elsewhere"], "operator assigned", 33);
+    const xmin = async () =>
+      (await t.db.execute<{ xmin: string }>(sql`select xmin::text from events where id = ${e.id}`))
+        .rows[0]?.xmin;
+    const before = await xmin();
+    await storeDepthType(t.db, [e.id], "operator assigned", 33);
+    expect(await xmin()).toBe(before);
+    expect((await getEvent(t.db, e.id))?.depthType).toBe("operator assigned");
+
+    // A newer revision at the same depth keeps it.
+    await upsertEvents(t.db, [{ ...e, updated: new Date("2026-10-12T07:00:00Z"), mag: 6 }]);
+    expect((await getEvent(t.db, e.id))?.depthType).toBe("operator assigned");
+
+    // A newer revision that moves the depth clears it.
+    await upsertEvents(t.db, [{ ...e, updated: new Date("2026-10-12T08:00:00Z"), depthKm: 41.7 }]);
+    expect((await getEvent(t.db, e.id))?.depthType).toBeNull();
   });
 
   it("bumps last_seen once it is an hour old, never within the hour, and keeps first_seen", async () => {
@@ -272,8 +304,15 @@ describe.skipIf(!docker)("events repository", () => {
           time: new Date("2026-10-12T01:00:00Z"),
         }),
       ]);
-      await markDetailChecked(t.db, "checked", updated);
-      await markDetailChecked(t.db, "revised", new Date("2026-10-12T05:00:00Z"));
+      await markDetailChecked(t.db, ["checked", "revised"], updated);
+      await upsertEvents(t.db, [
+        makeEvent({
+          id: "revised",
+          types: ["moment-tensor"],
+          updated: new Date("2026-10-12T07:00:00Z"),
+          time: new Date("2026-10-12T01:00:00Z"),
+        }),
+      ]);
       const ids = (await listDetailCandidates(t.db, 10)).map((c) => c.id);
       expect(ids).toEqual(["mt-new", "fm-new", "revised"]);
       expect((await listDetailCandidates(t.db, 1)).map((c) => c.id)).toEqual(["mt-new"]);

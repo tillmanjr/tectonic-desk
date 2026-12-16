@@ -3,6 +3,7 @@ import {
   applyFilter,
   CATALOG_START,
   dateBoundsFor,
+  defaultDaysFor,
   dayEnd,
   dayStart,
   EMPTY_FILTER,
@@ -16,7 +17,7 @@ import {
   resolveDates,
   spanStart,
 } from "../../src/lib/filters.js";
-import { event } from "../support/events.js";
+import { event, GLOBAL } from "../support/events.js";
 
 const evs = [
   event({ id: "a", mag: 4.5, depthKm: 10 }),
@@ -140,6 +141,15 @@ describe("dates and ranges", () => {
       13, 23, 59, 999,
     ]);
     expect(e.getTime() - s.getTime()).toBeGreaterThan(22 * 36e5);
+  });
+  it("#23 opens a reader's region on its own window, the presets on thirty days", () => {
+    expect(defaultDaysFor(null)).toBe(30);
+    expect(defaultDaysFor(GLOBAL)).toBe(30);
+    expect(defaultDaysFor({ ...GLOBAL, id: "my-a", days: 365 })).toBe(365);
+    expect(resolveDates(EMPTY_FILTER, now, "utc", 365)).toEqual({
+      since: "2025-10-13",
+      until: "2026-10-13",
+    });
   });
   it("resolves the queried days: explicit bounds, else the last thirty days up to today", () => {
     expect(resolveDates(EMPTY_FILTER, now, "utc")).toEqual({

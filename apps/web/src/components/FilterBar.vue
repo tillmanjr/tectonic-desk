@@ -3,6 +3,7 @@ import { computed } from "vue";
 import RefineBar from "./RefineBar.vue";
 import {
   dateBoundsFor,
+  defaultDaysFor,
   EMPTY_FILTER,
   isActive,
   parseBound,
@@ -38,7 +39,14 @@ const floor = computed(() => catalog.requireRegion().minMag);
 const active = computed(() => isActive(catalog.filter.value));
 const bounds = computed(() => dateBoundsFor(clock.now.value, zone.value));
 /** The days in force, so the inputs always show the window being queried. */
-const span = computed(() => resolveDates(catalog.filter.value, clock.now.value, zone.value));
+const span = computed(() =>
+  resolveDates(
+    catalog.filter.value,
+    clock.now.value,
+    zone.value,
+    defaultDaysFor(catalog.region.value),
+  ),
+);
 /** The span preset the days in force match, or -1 for a custom range. */
 const presetIndex = computed(() =>
   SPANS.findIndex((s) => spanStart(span.value.until, s.days) === span.value.since),

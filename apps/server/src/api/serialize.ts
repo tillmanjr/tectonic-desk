@@ -5,6 +5,7 @@ import type {
   ApiEventDetail,
   ApiEventFilter,
   ApiMechanism,
+  ApiRevision,
   ApiRun,
   ApiSpaceAlert,
   ApiSpaceFlare,
@@ -14,6 +15,7 @@ import type {
   ApiVolcanoStatus,
   AuroraFrame,
   AuroraFrameMeta,
+  EventRevision,
   EventWithMechanisms,
   StoredEvent,
   StoredMechanism,
@@ -33,7 +35,14 @@ export const iso = (d: Date): string => d.toISOString();
 export const isoOrNull = (d: Date | null): string | null => (d === null ? null : d.toISOString());
 
 export function toApiFilter(q: EventsFilter): ApiEventFilter {
-  return { since: iso(q.since), until: isoOrNull(q.until), minMag: q.minMag, bbox: q.bbox };
+  return {
+    since: iso(q.since),
+    until: isoOrNull(q.until),
+    minMag: q.minMag,
+    minDepth: q.minDepth,
+    maxDepth: q.maxDepth,
+    bbox: q.bbox,
+  };
 }
 
 export function toApiMechanism(m: StoredMechanism): ApiMechanism {
@@ -92,17 +101,41 @@ export function toApiEvent(e: StoredEvent, mechanisms: StoredMechanism[]): ApiEv
     tsunami: e.tsunami,
     eventType: e.eventType,
     types: e.types,
+    depthType: e.depthType,
     mechanisms: mechanisms.map(toApiMechanism),
   };
 }
 
-export function toApiEventDetail(e: EventWithMechanisms): ApiEventDetail {
+export function toApiRevision(r: EventRevision): ApiRevision {
+  return {
+    lineage: r.lineage,
+    source: r.source,
+    mergedFrom: r.mergedFrom,
+    supersededUpdated: iso(r.supersededUpdated),
+    byUpdated: iso(r.byUpdated),
+    seenAt: iso(r.seenAt),
+    time: iso(r.time),
+    latitude: r.latitude,
+    longitude: r.longitude,
+    depthKm: r.depthKm,
+    depthType: r.depthType,
+    mag: r.mag,
+    magType: r.magType,
+    status: r.status,
+  };
+}
+
+export function toApiEventDetail(
+  e: EventWithMechanisms,
+  revisions: EventRevision[] = [],
+): ApiEventDetail {
   return {
     ...toApiEvent(e, e.mechanisms),
     firstSeen: iso(e.firstSeen),
     lastSeen: iso(e.lastSeen),
     detailCheckedUpdated: isoOrNull(e.detailCheckedUpdated),
     usgs: e.raw,
+    revisions: revisions.map(toApiRevision),
   };
 }
 
@@ -148,6 +181,7 @@ export function toApiRun(r: IngestRunRow): ApiRun {
     eventsSkipped: r.eventsSkipped,
     detailsFetched: r.detailsFetched,
     mechanismsUpserted: r.mechanismsUpserted,
+    eventsMerged: r.eventsMerged,
     error: r.error,
     detail: r.detail,
   };
