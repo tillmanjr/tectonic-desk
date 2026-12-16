@@ -20,6 +20,8 @@ export interface DetailsResult {
   fetched: number;
   failed: number;
   mechanismsUpserted: number;
+  /** Stored events a detail document listed as its aliases and replaced. */
+  eventsMerged: number;
 }
 
 async function processCandidate(
@@ -31,14 +33,17 @@ async function processCandidate(
     const detail = await ctx.usgs.fetchDetail(id);
     const event = featureToEvent(detail);
     const { mechanisms, deleted } = parseProducts(detail, ctx.log);
-    await ctx.db.transaction(async (tx) => {
-      await upsertEvents(tx, [event]);
+    // Counted only after commit: a rolled-back merge is retried next run.
+    const merged = await ctx.db.transaction(async (tx) => {
+      const upserted = await upsertEvents(tx, [event]);
       for (const m of mechanisms) await upsertMechanism(tx, m);
       for (const key of deleted) await deleteMechanism(tx, key);
       await markDetailChecked(tx, id, event.updated);
+      return upserted.merged;
     });
     result.fetched += 1;
     result.mechanismsUpserted += mechanisms.length;
+    result.eventsMerged += merged;
   } catch (err) {
     result.failed += 1;
     ctx.log.warn({ err, eventId: id }, "detail fetch failed; will retry next run");
@@ -58,6 +63,7 @@ export async function syncDetails(
     fetched: 0,
     failed: 0,
     mechanismsUpserted: 0,
+    eventsMerged: 0,
   };
   // One shared iterator: each worker pulls the next candidate until the queue is drained.
   const queue = candidates.values();

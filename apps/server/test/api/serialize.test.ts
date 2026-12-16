@@ -69,6 +69,7 @@ describe("serializers", () => {
       eventsSkipped: 3,
       detailsFetched: 4,
       mechanismsUpserted: 5,
+      eventsMerged: null,
       error: null,
       detail: { feed: "2.5_day" },
     };

@@ -13,7 +13,7 @@ covers:
 
 Problems found while writing "Data for a Geologist's Desk" (`../tectonic-desk-writings`), checked against `main` on 2026-12-15. Each item says what is wrong, how it was seen, where to look, a scenario to turn into the failing test, and what the published or drafted articles say about it, so the text can change when the code does. Delete an item here when it ships, and tell the writings repo.
 
-Suggested order: 1 and 2 first (small, and they make the run ledger honest), then 3, then 4. Item 3 is a migration and gets an independent review.
+Item 3 (merges reach only the log) is fixed on `feat/ledger-merges`; once it ships, article 1 says merges are written only to the log and calls it a gap, so the text should change, and article 1 could get its run-ledger image back. Suggested order: 1 and 2 first (small, and they make the run ledger honest), then 4.
 
 ## 1. Every poll rewrites unchanged events
 
@@ -30,14 +30,6 @@ Suggested order: 1 and 2 first (small, and they make the run ledger honest), the
 - **Fix (if the lead holds):** mark with the stored row's `updated` (or the greater of the two), and key the mark on the id the detail answered with as well as the candidate id.
 - **Scenario:** given an event whose feed `updated` is T+1 and whose detail document says T, when the detail pass runs twice, then the second run does not fetch it again.
 - **Articles:** none directly; it is visible in any run-ledger image.
-
-## 3. Merges reach only the log
-
-- **Wrong:** `upsertEvents` counts alias deletions in `merged`, and `syncFeed` logs it ("feed sync complete") but does not write it to `ingest_runs` (`apps/server/src/ingest/feed.ts:33-46`). The backfill adds it up and drops it the same way. A catalog re-keying events is visible only in logs.
-- **Fix:** an `events_merged` column on `ingest_runs` (migration), written by the feed, detail and backfill runs, returned by `/api/runs` as `eventsMerged`.
-- **Scenario:** given a stored event `a`, when a feed brings event `b` whose `ids` lists `a`, then `a` is deleted and that run's ledger row says `eventsMerged: 1`.
-- **Review:** a migration; it gets an independent reviewer with the brief and the diff.
-- **Articles:** article 1 says merges are written only to the log and calls it "a gap, and one I mean to close". Once this and 1 and 2 ship, article 1 could get its run-ledger image back.
 
 ## 4. No scheduled backfill; frozen windows are never re-read
 
