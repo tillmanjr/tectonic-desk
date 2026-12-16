@@ -161,6 +161,21 @@ function bboxCondition(b: BBox): SQL {
   return sql`(${lat} and ${lon})`;
 }
 
+/** Ids of stored events in a half-open window and a backfill range (floor and box). */
+export async function idsInWindow(
+  db: Db,
+  w: { from: Date; to: Date; minMag: number | null; bbox: BBox | undefined },
+): Promise<string[]> {
+  const conditions = [gte(events.time, w.from), lt(events.time, w.to)];
+  if (w.minMag !== null) conditions.push(gte(events.mag, w.minMag));
+  if (w.bbox) conditions.push(bboxCondition(w.bbox));
+  const rows = await db
+    .select({ id: events.id })
+    .from(events)
+    .where(and(...conditions));
+  return rows.map((r) => r.id);
+}
+
 function whereOf(filter: EventsWhere): SQL | undefined {
   const conditions: SQL[] = [];
   if (filter.since) conditions.push(gte(events.time, filter.since));

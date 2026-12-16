@@ -48,6 +48,21 @@ export async function windowCovered(db: Db, key: WindowKey): Promise<boolean> {
   return rows.length > 0;
 }
 
+/** Every completed window, as recorded. */
+export async function listWindows(db: Db): Promise<WindowRecord[]> {
+  const rows = await db.select().from(catalogWindows);
+  return rows.map((r) => ({
+    from: r.fromTime,
+    to: r.toTime,
+    minMag: r.minMag,
+    bbox: r.bbox,
+    events: r.events,
+    pages: r.pages,
+    runId: r.runId,
+    completedAt: r.completedAt,
+  }));
+}
+
 /** Inserts or replaces the row for the window's key. */
 export async function recordWindow(db: Db, rec: WindowRecord): Promise<void> {
   const counts = {

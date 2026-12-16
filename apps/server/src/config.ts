@@ -13,6 +13,8 @@ const schema = z.object({
   USGS_USER_AGENT: z.string().min(1).default("tectonic-desk/0.0 (+local)"),
   VOLCANO_STATUS_INTERVAL_MS: z.coerce.number().int().min(60_000).default(900_000),
   VOLCANO_REPORTS_INTERVAL_MS: z.coerce.number().int().min(600_000).default(21_600_000),
+  BACKFILL_SCHEDULE_ENABLED: z.stringbool().default(true),
+  BACKFILL_REREAD_INTERVAL_MS: z.coerce.number().int().min(600_000).default(3_600_000),
   SPACE_ENABLED: z.stringbool().default(true),
   SPACE_FAST_INTERVAL_MS: z.coerce.number().int().min(60_000).default(300_000),
   SPACE_EVENTS_INTERVAL_MS: z.coerce.number().int().min(60_000).default(300_000),
