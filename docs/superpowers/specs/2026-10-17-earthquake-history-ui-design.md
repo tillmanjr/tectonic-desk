@@ -135,7 +135,7 @@ rejection sets `error`, keeps the previous list and stats, and clears `loading`.
 Changing `filter.minMag` now triggers a window reload, because the requested floor is part of the
 query: `setFilter` compares the requested floor before and after the change and, when it differs and
 a range is set, calls `loadRange` again. `maxMag` and the depth bounds stay browser-side through
-`applyFilter`.
+`applyFilter`. (Superseded for the depth bounds by D-022: a window now sends them to the server.)
 
 ## 4. Density layer (`src/lib/density.ts`, `MapDensity.vue`, `QuakeMap.vue`, `MapLegend.vue`)
 

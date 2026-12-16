@@ -31,6 +31,8 @@ export interface EventsFilterQuery {
   since: string;
   until?: string;
   minMag?: number;
+  minDepth?: number;
+  maxDepth?: number;
   bbox?: string;
 }
 export interface EventsQuery extends EventsFilterQuery {

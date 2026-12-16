@@ -204,7 +204,11 @@ export function createCatalog(api: ApiClient, now: () => Date): Catalog {
     error.value = null;
     try {
       const req = requested.value;
+      // The depth range narrows the window's summary, grid and list alike (backlog item 7).
+      const { minDepth, maxDepth } = filter.value;
       const base = filterQueryFor(r, now(), win, req);
+      if (minDepth !== null) base.minDepth = minDepth;
+      if (maxDepth !== null) base.maxDepth = maxDepth;
       const s = await api.summary(base);
       if (token !== rangeSeq) return;
       const lower = chooseFloor(req, s.bins, EVENT_LIMIT);
@@ -277,10 +281,12 @@ export function createCatalog(api: ApiClient, now: () => Date): Catalog {
     hideMarkers,
     setFilter(f) {
       const before = requested.value;
+      const depthChanged =
+        f.minDepth !== filter.value.minDepth || f.maxDepth !== filter.value.maxDepth;
       filter.value = f;
       const reg = region.value;
       const win = range.value;
-      if (requested.value === before || reg === null || win === null) return;
+      if ((requested.value === before && !depthChanged) || reg === null || win === null) return;
       void loadRange(reg, win);
     },
     setRange(r) {
