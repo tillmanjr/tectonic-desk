@@ -20,7 +20,11 @@ const selectVolcano = useInjected(SELECT_VOLCANO);
     :rows="props.rows"
     tour="volcano.cards"
   >
-    <p v-if="store.attention.value.length === 0" class="note">
+    <!-- Until the live status has loaded (or failed), the rows keep their place (layout reserve). -->
+    <template v-if="store.liveAt.value === null && store.error.value === null">
+      <div v-for="i in props.rows ?? 1" :key="i" class="phrow volcanoes" aria-hidden="true"></div>
+    </template>
+    <p v-else-if="store.attention.value.length === 0" class="note">
       No monitored volcano is above normal and none changed status in the last 7 days.
     </p>
     <button

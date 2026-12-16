@@ -82,6 +82,8 @@ export interface Catalog {
   truncated: Ref<boolean>;
   /** True while the preset window or the date range is being fetched. */
   loading: ComputedRef<boolean>;
+  /** False from a region switch until its preset list has loaded or failed; refetches leave it true. */
+  eventsReady: Readonly<Ref<boolean>>;
   error: Ref<string | null>;
   selectedId: Ref<string | null>;
   /** The selected event as loaded: from the window shown, else the preset window; null when neither holds it. */
@@ -142,6 +144,7 @@ export function createCatalog(api: ApiClient, now: () => Date): Catalog {
   const liveLoading = ref(false);
   const rangeLoading = ref(false);
   const loading = computed(() => liveLoading.value || rangeLoading.value);
+  const eventsReady = ref(false);
   const error = ref<string | null>(null);
   const selectedId = ref<string | null>(null);
   const mine = shallowRef<ApiRegion[]>([]);
@@ -194,7 +197,10 @@ export function createCatalog(api: ApiClient, now: () => Date): Catalog {
       if (token !== seq) return;
       error.value = errorMessage(e);
     } finally {
-      if (token === seq) liveLoading.value = false;
+      if (token === seq) {
+        liveLoading.value = false;
+        eventsReady.value = true;
+      }
     }
   }
 
@@ -266,6 +272,7 @@ export function createCatalog(api: ApiClient, now: () => Date): Catalog {
     events,
     truncated,
     loading,
+    eventsReady,
     error,
     selectedId,
     selected,
@@ -316,6 +323,7 @@ export function createCatalog(api: ApiClient, now: () => Date): Catalog {
       regionId.value = id;
       selectedId.value = null;
       liveEvents.value = [];
+      eventsReady.value = false;
       dropRange();
       truncated.value = false;
       await loadAll(r);

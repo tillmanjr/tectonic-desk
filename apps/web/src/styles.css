@@ -400,6 +400,41 @@ a:focus-visible,
   font-weight: 600;
   margin: 0 0 -4px;
 }
+/* Layout reserve (2026-12-16 design): placeholders hold each block's measured height until its
+   data arrives, so nothing below them moves. Muted, still and inert: no hover, no animation. */
+.pageshell {
+  display: contents;
+}
+.phgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.phrow {
+  grid-column: 1 / -1;
+  height: 97px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.phrow.volcanoes {
+  height: 147px;
+}
+.filters.refine.ph {
+  min-height: 40px;
+}
+.mapcard.ph .maptools {
+  min-height: 45px;
+}
+.mapcard.ph .legend {
+  min-height: 83px;
+}
+.grid2.ph > .panel {
+  min-height: 629px;
+}
+.grid2.ph.earthquakes > .panel {
+  min-height: 992px;
+}
 .sectionlabel .more {
   margin-left: 8px;
   font: 600 11px var(--f-ui);
