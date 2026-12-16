@@ -76,6 +76,35 @@ describe.skipIf(!docker)("ingest sync", () => {
       });
     });
 
+    it("does not refetch an event whose detail document is older than the stored revision", async () => {
+      // ComCat's `updated` can move backwards when a product is retracted (ci41581216, 2026-12).
+      const detailAt = detailUs.properties.updated;
+      await upsertEvents(t.db, [
+        makeEvent({
+          id: "us6000u1z5",
+          types: ["moment-tensor"],
+          updated: new Date(detailAt + 23_710),
+        }),
+      ]);
+      const c = ctx({ details: { us6000u1z5: detailUs } });
+      expect((await syncDetails(c)).fetched).toBe(1);
+      expect((await syncDetails(c)).candidates).toBe(0);
+      expect(c.usgs.calls.detail).toEqual(["us6000u1z5"]);
+    });
+
+    it("marks the id the detail answered with, so a merged event is not fetched again", async () => {
+      await upsertEvents(t.db, [makeEvent({ id: "ci100", types: ["moment-tensor"] })]);
+      const doc: DetailDocument = {
+        ...detailUs,
+        properties: { ...detailUs.properties, ids: ",ci100,us6000u1z5," },
+      };
+      const c = ctx({ details: { ci100: doc } });
+      expect((await syncDetails(c)).fetched).toBe(1);
+      expect(await getEvent(t.db, "ci100")).toBeNull();
+      expect((await syncDetails(c)).candidates).toBe(0);
+      expect(c.usgs.calls.detail).toEqual(["ci100"]);
+    });
+
     it("deletes products reported as DELETE and keeps the rest", async () => {
       await upsertEvents(t.db, [makeEvent({ id: "us6000u1z5", types: ["moment-tensor"] })]);
       await upsertMechanism(
@@ -143,6 +172,19 @@ describe.skipIf(!docker)("ingest sync", () => {
       expect(
         c.log.entries.some((e) => e.level === "info" && (e.msg ?? "").includes("complete")),
       ).toBe(true);
+
+      // A second poll of an unchanged feed rewrites nothing.
+      const again = await syncFeed(c, "day");
+      expect(again.events).toEqual({
+        inserted: 0,
+        updated: 0,
+        skipped: feed.features.length,
+        merged: 0,
+      });
+      expect(await getRun(t.db, again.runId)).toMatchObject({
+        eventsUpdated: 0,
+        eventsSkipped: feed.features.length,
+      });
     });
 
     it("records a failed run and rethrows", async () => {

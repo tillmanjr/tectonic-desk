@@ -97,8 +97,9 @@ function aliasesOf(e: Event): string[] {
 
 /**
  * Inserts new events and revises existing ones when the incoming `updated`
- * stamp is at least as new as the stored one. Rows whose id an incoming event
- * lists as an alias are deleted first (ComCat re-keys events between networks).
+ * stamp is newer than the stored one; an unchanged stamp is the same revision
+ * and is skipped, not rewritten. Rows whose id an incoming event lists as an
+ * alias are deleted first (ComCat re-keys events between networks).
  * `last_seen` is bumped at most once an hour per row, so a quiet catalogue is
  * not rewritten by every feed poll.
  */
@@ -125,7 +126,7 @@ export async function upsertEvents(db: Db, batch: Event[]): Promise<UpsertResult
         .onConflictDoUpdate({
           target: events.id,
           set: updateSet,
-          setWhere: sql`excluded.updated >= ${events.updated}`,
+          setWhere: sql`excluded.updated > ${events.updated}`,
         })
         .returning({ inserted: sql<boolean>`(xmax = 0)` });
       for (const row of touched) {
@@ -357,6 +358,14 @@ export async function listDetailCandidates(
     .limit(limit);
 }
 
-export async function markDetailChecked(db: Db, id: string, updated: Date): Promise<void> {
-  await db.update(events).set({ detailCheckedUpdated: updated }).where(eq(events.id, id));
+/**
+ * Stamps the check with the later of the detail's `updated` and the stored
+ * row's: ComCat's stamp can move backwards when a product is retracted, and a
+ * mark behind the stored revision would leave the event a candidate forever.
+ */
+export async function markDetailChecked(db: Db, ids: string[], updated: Date): Promise<void> {
+  await db
+    .update(events)
+    .set({ detailCheckedUpdated: sql`greatest(${events.updated}, ${updated})` })
+    .where(inArray(events.id, ids));
 }

@@ -6,30 +6,13 @@ covers:
   - apps/server/src/ingest/details.ts
   - apps/server/src/ingest/backfill.ts
   - apps/server/src/ingest/scheduler.ts
-  - apps/server/src/usgs/shakemap.ts
 ---
 
 # Backlog from the Medium series
 
 Problems found while writing "Data for a Geologist's Desk" (`../tectonic-desk-writings`), checked against `main` on 2026-12-15. Each item says what is wrong, how it was seen, where to look, a scenario to turn into the failing test, and what the published or drafted articles say about it, so the text can change when the code does. Delete an item here when it ships, and tell the writings repo.
 
-Suggested order: 1 and 2 first (small, and they make the run ledger honest), then 3, then 4. Item 3 is a migration and gets an independent review.
-
-## 1. Every poll rewrites unchanged events
-
-- **Wrong:** `upsertEvents` updates a row when `excluded.updated >= events.updated` (`apps/server/src/repositories/events.ts:128`). An event whose `updated` has not changed passes, so every feed poll rewrites every event in the feed and counts it as updated.
-- **Seen:** `GET /api/runs?kind=feed_day&limit=20` on 2026-12-15: about 40 `eventsUpdated` and 0 `eventsSkipped` on every five-minute run. The research report of 2026-10-17 (`docs/research/earthquake-history.md` 2.6 and 3.2) predicted it: dead tuples, index bloat, and thousands of "updated" rows after any catalog reload.
-- **Fix:** `>` instead of `>=`. Check the detail path (`processCandidate` upserts the event from the detail document) and the backfill's settle-period reloads still behave; both should skip an unchanged event.
-- **Scenario:** given a stored event with `updated` T, when the feed brings the same event with `updated` T, then the row is not rewritten and the run counts it as skipped; when it brings `updated` T+1, then the row is rewritten and counted as updated.
-- **Articles:** article 1 (published) no longer says a quiet catalog is left alone, and dropped its run-ledger image because the image showed this.
-
-## 2. One event's detail is fetched on every run
-
-- **Wrong:** every day-feed run on 2026-12-15 shows `detailsFetched: 1` and `mechanismsUpserted: 1`: the same candidate, apparently, every five minutes. Not traced to an event yet.
-- **Lead:** `syncDetails` marks a candidate checked with the detail document's `updated` (`markDetailChecked(tx, id, event.updated)` in `apps/server/src/ingest/details.ts`), while `listDetailCandidates` compares `detail_checked_updated < updated`, where `updated` came from the feed (`apps/server/src/repositories/events.ts:353`). If the detail document's `updated` is older than the feed's (CloudFront caching, separate generation), or the detail answers under another id (an alias), the stored value never catches up and the event qualifies forever. First step: find the row with `detail_checked_updated < updated` that survives a run, and compare the two `updated` values for it.
-- **Fix (if the lead holds):** mark with the stored row's `updated` (or the greater of the two), and key the mark on the id the detail answered with as well as the candidate id.
-- **Scenario:** given an event whose feed `updated` is T+1 and whose detail document says T, when the detail pass runs twice, then the second run does not fetch it again.
-- **Articles:** none directly; it is visible in any run-ledger image.
+Items 1 and 2 (unchanged events rewritten on every poll; one detail fetched every run) and the ShakeMap comment are fixed on `fix/ingest-ledger` (D-019). Suggested order for the rest: 3, then 4. Item 3 is a migration and gets an independent review.
 
 ## 3. Merges reach only the log
 
@@ -37,7 +20,7 @@ Suggested order: 1 and 2 first (small, and they make the run ledger honest), the
 - **Fix:** an `events_merged` column on `ingest_runs` (migration), written by the feed, detail and backfill runs, returned by `/api/runs` as `eventsMerged`.
 - **Scenario:** given a stored event `a`, when a feed brings event `b` whose `ids` lists `a`, then `a` is deleted and that run's ledger row says `eventsMerged: 1`.
 - **Review:** a migration; it gets an independent reviewer with the brief and the diff.
-- **Articles:** article 1 says merges are written only to the log and calls it "a gap, and one I mean to close". Once this and 1 and 2 ship, article 1 could get its run-ledger image back.
+- **Articles:** article 1 says merges are written only to the log and calls it "a gap, and one I mean to close". Once this ships, article 1 could get its run-ledger image back (items 1 and 2 have).
 
 ## 4. No scheduled backfill; frozen windows are never re-read
 
@@ -62,5 +45,4 @@ Suggested order: 1 and 2 first (small, and they make the run ledger honest), the
 
 ## 7. Small
 
-- **ShakeMap comment:** `apps/server/src/usgs/shakemap.ts:7` says the medium MMI grid is "about 150 × 150 nodes". On 2026-12-15 it was 279 × 218 for nc75442207 and 151 × 151 for us6000u1z5; the size varies by event.
 - **Undecided, not a defect:** the refine bar's depth range narrows only the loaded events. The summary and grid queries carry time, minimum magnitude and box, so the overview bars and Density shading ignore depth. Article 2 says exactly this. Passing the depth range to `/api/events/summary` and `/api/events/grid` would make all three agree; decide whether it is wanted.
