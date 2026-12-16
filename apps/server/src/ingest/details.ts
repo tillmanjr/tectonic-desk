@@ -1,11 +1,12 @@
 import {
   listDetailCandidates,
   markDetailChecked,
+  storeDepthType,
   upsertEvents,
   type CandidateOrder,
 } from "../repositories/events.js";
 import { deleteMechanism, upsertMechanism } from "../repositories/mechanisms.js";
-import { featureToEvent, parseProducts } from "../usgs/parse.js";
+import { featureToEvent, originDepth, parseProducts } from "../usgs/parse.js";
 import type { IngestContext } from "./context.js";
 
 export interface DetailsOptions {
@@ -40,6 +41,8 @@ async function processCandidate(
       for (const key of deleted) await deleteMechanism(tx, key);
       // The detail may answer under another id that has replaced the candidate.
       await markDetailChecked(tx, [id, event.id], event.updated);
+      const origin = originDepth(detail);
+      await storeDepthType(tx, [id, event.id], origin.depthType, origin.depthKm);
       return upserted.merged;
     });
     result.fetched += 1;

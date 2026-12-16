@@ -1,0 +1,1 @@
+ALTER TABLE "events" ADD COLUMN "depth_type" text;

@@ -1047,6 +1047,10 @@ tr.ev.sel td {
   margin-right: 5px;
   vertical-align: 0;
 }
+.dchip.hollow {
+  box-sizing: border-box;
+  border: 1.5px solid;
+}
 .mt {
   color: var(--accent);
   font-size: 11px;

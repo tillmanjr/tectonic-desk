@@ -53,6 +53,8 @@ export const events = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     detailCheckedUpdated: timestamp("detail_checked_updated", tz),
+    /** The preferred origin's depth type (D-021); cleared when a revision moves the depth. */
+    depthType: text("depth_type"),
     firstSeen: timestamp("first_seen", tz).notNull().defaultNow(),
     lastSeen: timestamp("last_seen", tz).notNull().defaultNow(),
     raw: jsonb("raw").$type<Record<string, unknown>>().notNull(),

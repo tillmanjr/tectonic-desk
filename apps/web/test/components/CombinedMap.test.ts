@@ -4,7 +4,8 @@ import { nextTick } from "vue";
 import CombinedMap from "../../src/components/CombinedMap.vue";
 import { resetMapCaches } from "../../src/lib/mapview.js";
 import { stubCanvas } from "../support/canvas.js";
-import { raisedApi } from "../support/api.js";
+import { fakeApi, listOf, raisedApi } from "../support/api.js";
+import { event } from "../support/events.js";
 import { makeContext, mountWith } from "../support/mount.js";
 import { stubWorld } from "../support/world.js";
 
@@ -61,6 +62,20 @@ describe("CombinedMap", () => {
     expect(w.findAll("g.volc")).toHaveLength(5);
     await animate?.trigger("click");
     expect(w.find(".animbar").exists()).toBe(false);
+    w.unmount();
+  });
+
+  it("F9: adds the hollow-marker legend row while a fixed or conventional depth is plotted", async () => {
+    stubWorld();
+    stubCanvas();
+    const api = fakeApi({ events: vi.fn().mockResolvedValue(listOf([event({ depthKm: 33 })])) });
+    const ctx = await makeContext({ volcanoes: true, api });
+    const w = mountWith(CombinedMap, ctx, { animate: false });
+    await flushPromises();
+    expect(w.find(".fixedrow").exists()).toBe(true);
+    ctx.catalog.hideMarkers.value = true;
+    await nextTick();
+    expect(w.find(".fixedrow").exists()).toBe(false);
     w.unmount();
   });
 

@@ -5,6 +5,7 @@ import {
   listDetailCandidates,
   listEvents,
   markDetailChecked,
+  storeDepthType,
   upsertEvents,
 } from "../../src/repositories/events.js";
 import { upsertMechanism } from "../../src/repositories/mechanisms.js";
@@ -88,6 +89,31 @@ describe.skipIf(!docker)("events repository", () => {
       merged: 0,
     });
     expect((await getEvent(t.db, e.id))?.mag).toBe(5.6);
+  });
+
+  it("stores a depth type and clears it when a revision moves the depth (F5, F7)", async () => {
+    const e = makeEvent({ depthKm: 33, updated: new Date("2026-10-12T06:00:00Z") });
+    await upsertEvents(t.db, [e]);
+    expect((await getEvent(t.db, e.id))?.depthType).toBeNull();
+    // A type read for another depth is not stored.
+    await storeDepthType(t.db, [e.id], "from location", 12);
+    expect((await getEvent(t.db, e.id))?.depthType).toBeNull();
+    await storeDepthType(t.db, [e.id, "elsewhere"], "operator assigned", 33);
+    const xmin = async () =>
+      (await t.db.execute<{ xmin: string }>(sql`select xmin::text from events where id = ${e.id}`))
+        .rows[0]?.xmin;
+    const before = await xmin();
+    await storeDepthType(t.db, [e.id], "operator assigned", 33);
+    expect(await xmin()).toBe(before);
+    expect((await getEvent(t.db, e.id))?.depthType).toBe("operator assigned");
+
+    // A newer revision at the same depth keeps it.
+    await upsertEvents(t.db, [{ ...e, updated: new Date("2026-10-12T07:00:00Z"), mag: 6 }]);
+    expect((await getEvent(t.db, e.id))?.depthType).toBe("operator assigned");
+
+    // A newer revision that moves the depth clears it.
+    await upsertEvents(t.db, [{ ...e, updated: new Date("2026-10-12T08:00:00Z"), depthKm: 41.7 }]);
+    expect((await getEvent(t.db, e.id))?.depthType).toBeNull();
   });
 
   it("bumps last_seen once it is an hour old, never within the hour, and keeps first_seen", async () => {

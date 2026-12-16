@@ -1,4 +1,5 @@
 import type {
+  ApiDepthType,
   ApiError,
   ApiEventDetail,
   ApiEventGrid,
@@ -70,6 +71,8 @@ export interface ApiClient {
   auroraFrame: (observed: string) => Promise<ApiAuroraFrame>;
   /** The event's preferred USGS ShakeMap as an MMI grid; 404 when it has none. */
   shakemap: (eventId: string) => Promise<ApiShakeMap>;
+  /** The preferred origin's depth type, looked up in ComCat when the store lacks it. */
+  depthType: (eventId: string) => Promise<ApiDepthType>;
   /** The seven Sun frames the server holds, with their upstream times. */
   sunFrames: () => Promise<ApiSunFrames>;
   /** A generated movie of one channel over a span: queued on the first call, its build state after. */
@@ -129,6 +132,7 @@ export function createApiClient(fetchFn: FetchLike, base = "/api"): ApiClient {
     grid: (query) => get(`/events/grid?${toParams(query)}`),
     event: (id) => get(`/events/${encodeURIComponent(id)}`),
     shakemap: (id) => get(`/events/${encodeURIComponent(id)}/shakemap`),
+    depthType: (id) => get(`/events/${encodeURIComponent(id)}/depth-type`),
     status: () => get("/status"),
     geo: (name) => get(`/geo/${name}`),
     volcanoStatus: () => get("/volcanoes/status"),

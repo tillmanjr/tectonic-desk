@@ -18,7 +18,7 @@ import { volcanoRoutes } from "./routes/volcanoes.js";
 import { createHelioviewerClient } from "./space/helioviewer.js";
 import { createSunCache, type SunCache } from "./space/sun.js";
 import { createSunMovieCache, type SunMovieCache } from "./space/sun-movies.js";
-import { createUsgsClient } from "./usgs/client.js";
+import { createUsgsClient, type UsgsClient } from "./usgs/client.js";
 import { createShakeMapCache, type ShakeMapCache } from "./usgs/shakemap-cache.js";
 
 declare module "fastify" {
@@ -35,6 +35,8 @@ declare module "fastify" {
     sunMovies: SunMovieCache;
     /** USGS ShakeMaps read on demand. */
     shakemaps: ShakeMapCache;
+    /** USGS, for on-demand detail reads such as an event's depth type. */
+    usgs: UsgsClient;
   }
 }
 
@@ -65,7 +67,9 @@ export interface AppOptions {
   sun?: SunCache;
   /** The generated-movie cache; defaults to one over Helioviewer with a local user agent. */
   sunMovies?: SunMovieCache;
-  /** The ShakeMap cache; defaults to one over the public USGS service with a local user agent. */
+  /** USGS; defaults to the public service with a local user agent. */
+  usgs?: UsgsClient;
+  /** The ShakeMap cache; defaults to one over `usgs`. */
   shakemaps?: ShakeMapCache;
 }
 
@@ -83,12 +87,11 @@ export function buildApp({
   sunMovies = createSunMovieCache({
     client: createHelioviewerClient({ userAgent: "tectonic-desk/0.0 (+local)" }),
   }),
-  shakemaps = createShakeMapCache({
-    usgs: createUsgsClient({
-      baseUrl: "https://earthquake.usgs.gov",
-      userAgent: "tectonic-desk/0.0 (+local)",
-    }),
+  usgs = createUsgsClient({
+    baseUrl: "https://earthquake.usgs.gov",
+    userAgent: "tectonic-desk/0.0 (+local)",
   }),
+  shakemaps = createShakeMapCache({ usgs }),
 }: AppOptions): FastifyInstance {
   const app = Fastify({ logger, trustProxy });
   app.decorate("db", db);
@@ -99,6 +102,7 @@ export function buildApp({
   app.decorate("sun", sun);
   app.decorate("sunMovies", sunMovies);
   app.decorate("shakemaps", shakemaps);
+  app.decorate("usgs", usgs);
   registerErrorHandlers(app);
   if (limit.max > 0) {
     void app.register(rateLimit, {

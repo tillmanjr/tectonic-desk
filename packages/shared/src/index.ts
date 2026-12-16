@@ -8,6 +8,7 @@ export * from "./space.js";
 export * from "./sun.js";
 export * from "./shakemap.js";
 export * from "./my-region.js";
+export * from "./depth.js";
 
 export type MechanismKind = "mt" | "fm";
 
@@ -42,6 +43,11 @@ export interface StoredEvent extends Event {
   lastSeen: Date;
   /** The event `updated` stamp at the last products fetch; null if never fetched. */
   detailCheckedUpdated: Date | null;
+  /**
+   * The origin's `depth-type`, normalised: null until a detail document is read,
+   * `none` when ComCat gives none (`NO_DEPTH_TYPE`).
+   */
+  depthType: string | null;
 }
 
 /** Which ingest wrote a revision (D-023). */
