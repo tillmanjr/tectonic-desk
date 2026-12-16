@@ -87,6 +87,7 @@ export const eventRevisions = pgTable(
     latitude: doublePrecision("latitude").notNull(),
     longitude: doublePrecision("longitude").notNull(),
     depthKm: doublePrecision("depth_km"),
+    depthType: text("depth_type"),
     mag: doublePrecision("mag"),
     magType: text("mag_type"),
     status: text("status"),

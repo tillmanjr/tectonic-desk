@@ -13,7 +13,7 @@ describe("EventRevisions", () => {
       detailCheckedUpdated: null,
       usgs: {},
     };
-    const w = mountWith(EventRevisions, ctx, { detail: old });
+    const w = mountWith(EventRevisions, ctx, { detail: old, depthType: null });
     expect(w.find(".revisions").exists()).toBe(false);
   });
 });

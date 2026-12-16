@@ -101,7 +101,10 @@ function aliasesOf(e: Event): string[] {
   return ids.split(",").filter((s) => s.length > 0 && s !== e.id);
 }
 
-/** The fields a revision keeps (D-023). */
+/**
+ * The fields a revision keeps (D-023). The depth type is kept with them but is
+ * not compared: a type learned or changed alone writes no revision.
+ */
 const tracked = {
   id: events.id,
   updated: events.updated,
@@ -109,16 +112,18 @@ const tracked = {
   latitude: events.latitude,
   longitude: events.longitude,
   depthKm: events.depthKm,
+  depthType: events.depthType,
   mag: events.mag,
   magType: events.magType,
   status: events.status,
 };
-type Tracked = Pick<
+type Compared = Pick<
   Event,
   "id" | "updated" | "time" | "latitude" | "longitude" | "depthKm" | "mag" | "magType" | "status"
 >;
+type Tracked = Compared & Pick<StoredEvent, "depthType">;
 
-function trackedChanged(a: Tracked, b: Tracked): boolean {
+function trackedChanged(a: Compared, b: Compared): boolean {
   return (
     a.time.getTime() !== b.time.getTime() ||
     a.latitude !== b.latitude ||
@@ -149,6 +154,7 @@ function revisionOf(
     latitude: old.latitude,
     longitude: old.longitude,
     depthKm: old.depthKm,
+    depthType: old.depthType,
     mag: old.mag,
     magType: old.magType,
     status: old.status,

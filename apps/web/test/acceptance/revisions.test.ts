@@ -1,5 +1,5 @@
 // Acceptance tests for revision history (docs/superpowers/specs/2026-12-15-revision-history-design.md).
-// Each test names the scenario numbers it covers.
+// Each test names the scenario numbers it covers (T: depth type in the history).
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import type { ApiEvent, ApiEventDetail, ApiRevision } from "@tectonic/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -33,6 +33,7 @@ const quake = event({
   types: ["origin"],
 });
 const steady = event({ id: "us2", place: "Steady quake", types: ["origin"] });
+const fixed = { ...quake, id: "us3", place: "Fixed quake" };
 
 const revision = (over: Partial<ApiRevision>): ApiRevision => ({
   lineage: "us1",
@@ -48,6 +49,7 @@ const revision = (over: Partial<ApiRevision>): ApiRevision => ({
   mag: 5.1,
   magType: "mww",
   status: "reviewed",
+  depthType: null,
   ...over,
 });
 
@@ -78,6 +80,18 @@ const REVISIONS = [
   }),
 ];
 
+// A merged-away event whose depth the operator assigned, then a computed depth.
+const FIXED_REVISIONS = [
+  revision({
+    lineage: "ci3",
+    mergedFrom: "ci3",
+    depthKm: 33,
+    depthType: "operator assigned",
+    byUpdated: "2026-10-12T05:10:00.000Z",
+  }),
+  revision({ lineage: "us3", depthKm: 35, depthType: "from location" }),
+];
+
 async function mountApp(api: ApiClient): Promise<VueWrapper> {
   stubWorld();
   stubCanvas();
@@ -104,11 +118,17 @@ async function mountApp(api: ApiClient): Promise<VueWrapper> {
 
 const api = (): ApiClient =>
   fakeApi({
-    events: vi.fn().mockResolvedValue(listOf([quake, steady])),
+    events: vi.fn().mockResolvedValue(listOf([quake, steady, fixed])),
     event: vi
       .fn()
       .mockImplementation((id: string) =>
-        Promise.resolve(id === "us1" ? detailOf(quake, REVISIONS) : detailOf(steady, [])),
+        Promise.resolve(
+          id === "us1"
+            ? detailOf(quake, REVISIONS)
+            : id === "us3"
+              ? detailOf(fixed, FIXED_REVISIONS)
+              : detailOf(steady, []),
+        ),
       ),
   });
 
@@ -139,8 +159,40 @@ describe("revision history", () => {
     const lines = w.findAll(".detail .revisions li").map((l) => l.text().replace(/\s+/g, " "));
     expect(lines).toEqual([
       "2026-10-12 05:10 UTC · mb 4.9 → mww 5.1",
-      "2026-10-13 09:30 UTC · depth 10.0 → 12.4 km · automatic → reviewed · catalog re-read",
+      "2026-10-13 09:30 UTC · depth 10.0 (probably fixed) → 12.4 km · automatic → reviewed · catalog re-read",
     ]);
+  });
+
+  it("T3 T4 T6: marks a kept depth fixed or probably fixed, and a computed one not at all", async () => {
+    const w = await mountApp(api());
+    await openRow(w, "Fixed quake");
+    await w.find(".detail .revisions button").trigger("click");
+    const lines = w.findAll(".detail .revisions li").map((l) => l.text().replace(/\s+/g, " "));
+    expect(lines).toEqual([
+      "2026-10-12 05:10 UTC · merged from ci3 · mww 5.1 · depth 33.0 (fixed) km · reviewed",
+      "2026-10-12 06:00 UTC · depth 35.0 → 12.4 km",
+    ]);
+  });
+
+  it("T3 (review): the event's side uses the depth type the panel looked up", async () => {
+    const looked = { ...quake, id: "us4", place: "Looked-up quake", depthKm: 10, depthType: null };
+    const w = await mountApp(
+      fakeApi({
+        events: vi.fn().mockResolvedValue(listOf([looked])),
+        event: vi
+          .fn()
+          .mockResolvedValue(
+            detailOf(looked, [
+              revision({ lineage: "us4", depthKm: 35, depthType: "from location" }),
+            ]),
+          ),
+        depthType: vi.fn().mockResolvedValue({ depthType: "from location" }),
+      }),
+    );
+    await openRow(w, "Looked-up quake");
+    await w.find(".detail .revisions button").trigger("click");
+    const lines = w.findAll(".detail .revisions li").map((l) => l.text().replace(/\s+/g, " "));
+    expect(lines).toEqual(["2026-10-12 06:00 UTC · depth 35.0 → 10.0 km"]);
   });
 
   it("R5: no revisions row for an event not revised since deploy", async () => {

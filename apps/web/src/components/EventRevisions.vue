@@ -4,12 +4,18 @@ import { computed, ref } from "vue";
 import { useInjected, ZONE } from "../lib/keys.js";
 import { revisionLines } from "../lib/revisions.js";
 
-/** The event's revisions since they were first kept (D-023): a count that opens to the changes. */
-const props = defineProps<{ detail: ApiEventDetail }>();
+/**
+ * The event's revisions since they were first kept (D-023): a count that opens
+ * to the changes. `depthType` is the panel's (stored or looked up), so the
+ * event's side of the last change agrees with its depth line (D-024).
+ */
+const props = defineProps<{ detail: ApiEventDetail; depthType: string | null }>();
 const zone = useInjected(ZONE);
 const open = ref(false);
 const revisions = computed(() => props.detail.revisions ?? []);
-const lines = computed(() => revisionLines(revisions.value, props.detail, zone.value));
+const lines = computed(() =>
+  revisionLines(revisions.value, { ...props.detail, depthType: props.depthType }, zone.value),
+);
 </script>
 
 <template>

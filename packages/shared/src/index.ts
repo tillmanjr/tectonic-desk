@@ -71,6 +71,8 @@ export interface EventRevision {
   latitude: number;
   longitude: number;
   depthKm: number | null;
+  /** The depth type the event held then; null when unknown, or kept before types were (D-021). */
+  depthType: string | null;
   mag: number | null;
   magType: string | null;
   status: string | null;

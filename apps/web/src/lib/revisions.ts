@@ -1,10 +1,16 @@
-import { distanceKm, type ApiRevision, type RevisionSource } from "@tectonic/shared";
+import {
+  depthStatus,
+  distanceKm,
+  type ApiRevision,
+  type DepthStatus,
+  type RevisionSource,
+} from "@tectonic/shared";
 import { fmtMag, fmtStamp, type Zone } from "./format.js";
 
 /** The tracked fields, as a revision kept them or as the event stands now (D-023). */
 export type RevisionState = Pick<
   ApiRevision,
-  "time" | "latitude" | "longitude" | "depthKm" | "mag" | "magType" | "status"
+  "time" | "latitude" | "longitude" | "depthKm" | "depthType" | "mag" | "magType" | "status"
 >;
 
 /** A feed revision needs no note; the others say where the change came from. */
@@ -16,14 +22,25 @@ const SOURCE_NOTE: Record<RevisionSource, string | null> = {
 };
 
 const magText = (s: RevisionState): string => `${s.magType ?? "M"} ${fmtMag(s.mag)}`;
-const depthText = (km: number | null): string => (km === null ? "—" : km.toFixed(1));
+/** Short forms of the panel's depth notes (D-021); a computed depth needs none. */
+const DEPTH_NOTE: Record<DepthStatus, string> = {
+  fixed: " (fixed)",
+  conventional: " (probably fixed)",
+  computed: "",
+  unknown: "",
+};
+
+function depthText(s: RevisionState): string {
+  if (s.depthKm === null) return "—";
+  return `${s.depthKm.toFixed(1)}${DEPTH_NOTE[depthStatus(s.depthKm, s.depthType)]}`;
+}
 
 /** What changed from `a` to `b`, one phrase per field. */
 export function changesBetween(a: RevisionState, b: RevisionState): string[] {
   const out: string[] = [];
   if (a.mag !== b.mag || a.magType !== b.magType) out.push(`${magText(a)} → ${magText(b)}`);
   if (a.depthKm !== b.depthKm) {
-    out.push(`depth ${depthText(a.depthKm)} → ${depthText(b.depthKm)} km`);
+    out.push(`depth ${depthText(a)} → ${depthText(b)} km`);
   }
   if (a.latitude !== b.latitude || a.longitude !== b.longitude) {
     const km = distanceKm([a.longitude, a.latitude], [b.longitude, b.latitude]);
@@ -37,7 +54,7 @@ export function changesBetween(a: RevisionState, b: RevisionState): string[] {
 
 /** A state in full, for a merge line: the merged-away event's last values. */
 function valuesOf(s: RevisionState): string[] {
-  const out = [magText(s), `depth ${depthText(s.depthKm)} km`];
+  const out = [magText(s), `depth ${depthText(s)} km`];
   if (s.status !== null) out.push(s.status);
   return out;
 }
