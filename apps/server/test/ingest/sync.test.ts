@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { backfill } from "../../src/ingest/backfill.js";
 import type { IngestContext } from "../../src/ingest/context.js";
@@ -56,7 +57,13 @@ describe.skipIf(!docker)("ingest sync", () => {
       ]);
       const c = ctx({ details: { nc75442207: detailNc } });
       const r = await syncDetails(c);
-      expect(r).toEqual({ candidates: 1, fetched: 1, failed: 0, mechanismsUpserted: 3 });
+      expect(r).toEqual({
+        candidates: 1,
+        fetched: 1,
+        failed: 0,
+        mechanismsUpserted: 3,
+        eventsMerged: 0,
+      });
       expect(c.usgs.calls.detail).toEqual(["nc75442207"]);
       const e = await getEvent(t.db, "nc75442207");
       expect(e?.mag).toBe(detailNc.properties.mag);
@@ -73,6 +80,7 @@ describe.skipIf(!docker)("ingest sync", () => {
         fetched: 0,
         failed: 0,
         mechanismsUpserted: 0,
+        eventsMerged: 0,
       });
     });
 
@@ -92,17 +100,38 @@ describe.skipIf(!docker)("ingest sync", () => {
       expect(c.usgs.calls.detail).toEqual(["us6000u1z5"]);
     });
 
-    it("marks the id the detail answered with, so a merged event is not fetched again", async () => {
+    it("marks the id the detail answered with and counts the merge, so it is not fetched again", async () => {
       await upsertEvents(t.db, [makeEvent({ id: "ci100", types: ["moment-tensor"] })]);
       const doc: DetailDocument = {
         ...detailUs,
         properties: { ...detailUs.properties, ids: ",ci100,us6000u1z5," },
       };
       const c = ctx({ details: { ci100: doc } });
-      expect((await syncDetails(c)).fetched).toBe(1);
+      expect(await syncDetails(c)).toMatchObject({ fetched: 1, eventsMerged: 1 });
       expect(await getEvent(t.db, "ci100")).toBeNull();
       expect((await syncDetails(c)).candidates).toBe(0);
       expect(c.usgs.calls.detail).toEqual(["ci100"]);
+    });
+
+    it("does not count a merge whose transaction rolled back", async () => {
+      await upsertEvents(t.db, [makeEvent({ id: "ci100", types: ["moment-tensor"] })]);
+      const doc: DetailDocument = {
+        ...detailUs,
+        properties: { ...detailUs.properties, ids: ",ci100,us6000u1z5," },
+      };
+      await t.db.execute(sql`create function refuse() returns trigger language plpgsql
+        as $$ begin raise exception 'refused'; end $$`);
+      await t.db.execute(
+        sql`create trigger refuse before insert on mechanisms execute function refuse()`,
+      );
+      try {
+        const r = await syncDetails(ctx({ details: { ci100: doc } }));
+        expect(r).toMatchObject({ fetched: 0, failed: 1, eventsMerged: 0 });
+        expect(await getEvent(t.db, "ci100")).not.toBeNull();
+      } finally {
+        await t.db.execute(sql`drop trigger refuse on mechanisms`);
+        await t.db.execute(sql`drop function refuse()`);
+      }
     });
 
     it("deletes products reported as DELETE and keeps the rest", async () => {
@@ -143,7 +172,13 @@ describe.skipIf(!docker)("ingest sync", () => {
       const okDoc = { ...detailUs, id: "ok1" };
       const c = ctx({ details: { ok1: okDoc, bad: new Error("usgs down") } });
       const r = await syncDetails(c, { limit: 2, concurrency: 1 });
-      expect(r).toEqual({ candidates: 2, fetched: 1, failed: 1, mechanismsUpserted: 1 });
+      expect(r).toEqual({
+        candidates: 2,
+        fetched: 1,
+        failed: 1,
+        mechanismsUpserted: 1,
+        eventsMerged: 0,
+      });
       expect(c.usgs.calls.detail).toEqual(["ok1", "bad"]);
       expect(c.log.entries.find((e) => e.level === "warn")?.obj).toMatchObject({ eventId: "bad" });
       expect((await getEvent(t.db, "bad"))?.detailCheckedUpdated).toBeNull();
@@ -185,6 +220,24 @@ describe.skipIf(!docker)("ingest sync", () => {
         eventsUpdated: 0,
         eventsSkipped: feed.features.length,
       });
+    });
+
+    it("records events the feed merges away in the run's ledger row", async () => {
+      await upsertEvents(t.db, [makeEvent({ id: "ci100", types: ["origin"] })]);
+      const at = Date.parse("2026-10-13T06:00:00Z");
+      const merging = {
+        features: [
+          {
+            id: "us900",
+            properties: { time: at, updated: at, mag: 3, types: ",origin,", ids: ",ci100,us900," },
+            geometry: { coordinates: [0, 0, 10] },
+          },
+        ],
+      };
+      const r = await syncFeed(ctx({ feeds: { "2.5_day": merging } }), "day");
+      expect(r.events.merged).toBe(1);
+      expect(await getEvent(t.db, "ci100")).toBeNull();
+      expect((await getRun(t.db, r.runId))?.eventsMerged).toBe(1);
     });
 
     it("records a failed run and rethrows", async () => {
@@ -243,7 +296,7 @@ describe.skipIf(!docker)("ingest sync", () => {
         sleep: s.sleep,
       });
       expect(r.windows).toEqual({ loaded: 3, skipped: 0, frozen: 1 });
-      expect(r.events).toMatchObject({ inserted: 5 });
+      expect(r.events).toMatchObject({ inserted: 5, merged: 0 });
       expect(r.pages).toBe(5);
       expect(r.details.fetched).toBe(2);
       expect(c.usgs.calls.detail).toEqual(["sep1", "oct1"]);
@@ -321,7 +374,13 @@ describe.skipIf(!docker)("ingest sync", () => {
         sleep: s.sleep,
       });
       expect(r.windows).toEqual({ loaded: 1, skipped: 0, frozen: 0 });
-      expect(r.details).toEqual({ candidates: 0, fetched: 0, failed: 0, mechanismsUpserted: 0 });
+      expect(r.details).toEqual({
+        candidates: 0,
+        fetched: 0,
+        failed: 0,
+        mechanismsUpserted: 0,
+        eventsMerged: 0,
+      });
       expect(c.usgs.calls.detail).toEqual([]);
       expect(c.usgs.calls.query).toHaveLength(2);
       expect(c.usgs.calls.query[1]?.minmagnitude).toBeUndefined();
@@ -332,6 +391,30 @@ describe.skipIf(!docker)("ingest sync", () => {
         minMagnitude: null,
         skipDetails: true,
       });
+    });
+
+    it("records the windows' and the detail pass's merges in the run's ledger row", async () => {
+      await upsertEvents(t.db, [
+        makeEvent({ id: "old1", types: ["origin"] }),
+        makeEvent({ id: "ci100", types: ["origin"] }),
+      ]);
+      const reKeyed = featureAt("new1", "2026-10-02T00:00:00Z", 5, "moment-tensor");
+      const all = [{ ...reKeyed, properties: { ...reKeyed.properties, ids: ",old1,new1," } }];
+      const doc: DetailDocument = {
+        ...detailUs,
+        id: "new1",
+        properties: { ...detailUs.properties, ids: ",ci100,new1," },
+      };
+      const c = ctx({ query: inWindow(all), details: { new1: doc } });
+      const r = await backfill(c, {
+        from: new Date("2026-10-01T00:00:00Z"),
+        to: NOW,
+        minMagnitude: 2.5,
+        sleep: noSleep,
+      });
+      expect(r.events.merged).toBe(1);
+      expect(r.details.eventsMerged).toBe(1);
+      expect((await getRun(t.db, r.runId))?.eventsMerged).toBe(2);
     });
 
     it("fails the run on a persistent error but keeps the windows already frozen", async () => {
@@ -392,7 +475,13 @@ describe.skipIf(!docker)("ingest sync", () => {
         // No injected sleep: the default pause runs with a zero wait.
         pauseMs: 0,
       });
-      expect(r.details).toEqual({ candidates: 1, fetched: 0, failed: 1, mechanismsUpserted: 0 });
+      expect(r.details).toEqual({
+        candidates: 1,
+        fetched: 0,
+        failed: 1,
+        mechanismsUpserted: 0,
+        eventsMerged: 0,
+      });
     });
   });
 });

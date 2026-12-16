@@ -40,6 +40,7 @@ export async function syncFeed(ctx: IngestContext, name: FeedName): Promise<Feed
         eventsSkipped: events.skipped,
         detailsFetched: details.fetched,
         mechanismsUpserted: details.mechanismsUpserted,
+        eventsMerged: events.merged + details.eventsMerged,
       },
       ctx.now(),
     );

@@ -135,6 +135,8 @@ export interface ApiRun {
   eventsSkipped: number;
   detailsFetched: number;
   mechanismsUpserted: number;
+  /** Stored events replaced by an event listing them as aliases; null on runs from before it was recorded. */
+  eventsMerged: number | null;
   error: string | null;
   detail: Record<string, unknown>;
 }

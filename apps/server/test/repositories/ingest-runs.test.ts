@@ -35,6 +35,7 @@ describe.skipIf(!docker)("ingest runs repository", () => {
       startedAt: started,
       finishedAt: null,
       ok: null,
+      eventsMerged: null,
       detail: { url: "x" },
     });
     const finished = new Date("2026-10-13T00:00:05Z");
@@ -48,6 +49,7 @@ describe.skipIf(!docker)("ingest runs repository", () => {
         eventsSkipped: 1,
         detailsFetched: 4,
         mechanismsUpserted: 5,
+        eventsMerged: 6,
       },
       finished,
     );
@@ -60,6 +62,7 @@ describe.skipIf(!docker)("ingest runs repository", () => {
       eventsSkipped: 1,
       detailsFetched: 4,
       mechanismsUpserted: 5,
+      eventsMerged: 6,
     });
   });
 
@@ -72,6 +75,7 @@ describe.skipIf(!docker)("ingest runs repository", () => {
       error: "boom",
       eventsInserted: 0,
       mechanismsUpserted: 0,
+      eventsMerged: 0,
       detail: {},
     });
     expect(run?.startedAt).toBeInstanceOf(Date);

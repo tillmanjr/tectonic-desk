@@ -93,13 +93,20 @@ async function loadWindow(ctx: IngestContext, w: Window, s: Settings): Promise<W
 
 /** Fetches detail documents, largest events first, until a pass fetches nothing. */
 async function drainDetails(ctx: IngestContext): Promise<DetailsResult> {
-  const total: DetailsResult = { candidates: 0, fetched: 0, failed: 0, mechanismsUpserted: 0 };
+  const total: DetailsResult = {
+    candidates: 0,
+    fetched: 0,
+    failed: 0,
+    mechanismsUpserted: 0,
+    eventsMerged: 0,
+  };
   for (;;) {
     const r = await syncDetails(ctx, { limit: 200, order: "mag" });
     total.candidates += r.candidates;
     total.fetched += r.fetched;
     total.failed += r.failed;
     total.mechanismsUpserted += r.mechanismsUpserted;
+    total.eventsMerged += r.eventsMerged;
     if (r.candidates === 0 || r.fetched === 0) return total;
   }
 }
@@ -136,7 +143,7 @@ export async function backfill(ctx: IngestContext, opts: BackfillOptions): Promi
     windows: { loaded: 0, skipped: 0, frozen: 0 },
     pages: 0,
     events: noUpserts(),
-    details: { candidates: 0, fetched: 0, failed: 0, mechanismsUpserted: 0 },
+    details: { candidates: 0, fetched: 0, failed: 0, mechanismsUpserted: 0, eventsMerged: 0 },
   };
   try {
     for (const [i, w] of plan.entries()) {
@@ -177,6 +184,7 @@ export async function backfill(ctx: IngestContext, opts: BackfillOptions): Promi
         eventsSkipped: result.events.skipped,
         detailsFetched: result.details.fetched,
         mechanismsUpserted: result.details.mechanismsUpserted,
+        eventsMerged: result.events.merged + result.details.eventsMerged,
       },
       ctx.now(),
     );
