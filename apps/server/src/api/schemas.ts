@@ -25,6 +25,9 @@ const eventsFilterSchema = z.strictObject({
   since: isoDate.optional(),
   until: isoDate.optional(),
   minMag: z.coerce.number().min(-2).max(10).optional(),
+  /** Hypocentral depth bounds in km, inclusive; an event without a depth fails either. */
+  minDepth: z.coerce.number().min(-10).max(1000).optional(),
+  maxDepth: z.coerce.number().min(-10).max(1000).optional(),
   bbox: bboxString.optional(),
 });
 
@@ -80,6 +83,8 @@ export interface EventsFilter {
   since: Date;
   until: Date | null;
   minMag: number | null;
+  minDepth: number | null;
+  maxDepth: number | null;
   bbox: BBox | null;
 }
 
@@ -96,7 +101,12 @@ function resolveFilter(q: RawFilter, now: Date): EventsFilter {
   if (until && until.getTime() < since.getTime()) {
     throw badRequest([{ path: "until", message: "until must not precede since" }]);
   }
-  return { since, until, minMag: q.minMag ?? null, bbox: q.bbox ?? null };
+  const minDepth = q.minDepth ?? null;
+  const maxDepth = q.maxDepth ?? null;
+  if (minDepth !== null && maxDepth !== null && maxDepth < minDepth) {
+    throw badRequest([{ path: "maxDepth", message: "maxDepth must not be below minDepth" }]);
+  }
+  return { since, until, minMag: q.minMag ?? null, minDepth, maxDepth, bbox: q.bbox ?? null };
 }
 
 /** The list filters without a limit, for the aggregate routes. */
@@ -136,6 +146,8 @@ export function toListFilter(q: EventsFilter & { limit?: number }): ListEventsFi
   if (q.limit !== undefined) filter.limit = q.limit;
   if (q.until) filter.until = q.until;
   if (q.minMag !== null) filter.minMag = q.minMag;
+  if (q.minDepth !== null) filter.minDepth = q.minDepth;
+  if (q.maxDepth !== null) filter.maxDepth = q.maxDepth;
   if (q.bbox) filter.bbox = q.bbox;
   return filter;
 }

@@ -4,6 +4,7 @@ import { rereadCatalog } from "../../src/ingest/reread.js";
 import { recordWindow, type WindowKey } from "../../src/repositories/catalog-windows.js";
 import { getEvent, upsertEvents } from "../../src/repositories/events.js";
 import { getRun, startRun } from "../../src/repositories/ingest-runs.js";
+import { listRevisions } from "../../src/repositories/revisions.js";
 import { UsgsHttpError, type QueryParams } from "../../src/usgs/client.js";
 import { detailDocumentSchema } from "../../src/usgs/schema.js";
 import { makeEvent } from "../fixtures.js";
@@ -111,6 +112,10 @@ describe.skipIf(!docker)("scheduled re-read", () => {
     expect(c.usgs.calls.query[1]).toMatchObject({ minmagnitude: 2.5 });
     expect(s.calls).toEqual([5, 5]);
     expect((await getEvent(t.db, "old65"))?.mag).toBe(6.4);
+    // Revision history R6: the scheduled re-read labels its revisions.
+    expect((await listRevisions(t.db, "old65")).map((r) => [r.source, r.mag])).toEqual([
+      ["reread", 6.1],
+    ]);
     expect(await windowRow("1965-01-01")).toMatchObject({
       runId: r.runId,
       completedAt: NOW,

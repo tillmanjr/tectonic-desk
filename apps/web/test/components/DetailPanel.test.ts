@@ -45,6 +45,7 @@ const detailOf = (
   lastSeen: "2026-10-12T00:00:00.000Z",
   detailCheckedUpdated: null,
   usgs: {},
+  revisions: [],
   ...over,
 });
 /** Visible text with a space at every element boundary. */

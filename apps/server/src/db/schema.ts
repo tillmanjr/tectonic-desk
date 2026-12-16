@@ -1,4 +1,10 @@
-import type { RunKind, ScalesKind, SpaceSeries, VolcanoSource } from "@tectonic/shared";
+import type {
+  RevisionSource,
+  RunKind,
+  ScalesKind,
+  SpaceSeries,
+  VolcanoSource,
+} from "@tectonic/shared";
 import { relations, sql } from "drizzle-orm";
 import {
   boolean,
@@ -58,6 +64,40 @@ export const events = pgTable(
     index("events_lat_lon_idx").on(t.latitude, t.longitude),
     index("events_mag_idx").on(t.mag),
     index("events_mag_time_idx").on(t.mag, t.time),
+  ],
+);
+
+/**
+ * The tracked fields an update replaced (D-023). No foreign key: a merged-away
+ * event's rows move to the survivor, and the history outlives any row.
+ */
+export const eventRevisions = pgTable(
+  "event_revisions",
+  {
+    id: serial("id").primaryKey(),
+    eventId: text("event_id").notNull(),
+    /** The id the values belonged to when kept; a merge moves `event_id`, never this. */
+    lineage: text("lineage").notNull(),
+    source: text("source").$type<RevisionSource>().notNull(),
+    mergedFrom: text("merged_from"),
+    supersededUpdated: timestamp("superseded_updated", tz).notNull(),
+    byUpdated: timestamp("by_updated", tz).notNull(),
+    seenAt: timestamp("seen_at", tz).notNull().defaultNow(),
+    time: timestamp("time", tz).notNull(),
+    latitude: doublePrecision("latitude").notNull(),
+    longitude: doublePrecision("longitude").notNull(),
+    depthKm: doublePrecision("depth_km"),
+    depthType: text("depth_type"),
+    mag: doublePrecision("mag"),
+    magType: text("mag_type"),
+    status: text("status"),
+  },
+  (t) => [
+    index("event_revisions_event_idx").on(t.eventId, t.byUpdated),
+    check(
+      "event_revisions_source_check",
+      sql`${t.source} in ('feed', 'detail', 'backfill', 'reread')`,
+    ),
   ],
 );
 
@@ -285,6 +325,8 @@ export const spaceAurora = pgTable("space_aurora", {
 
 export type EventRow = typeof events.$inferSelect;
 export type EventInsert = typeof events.$inferInsert;
+export type EventRevisionRow = typeof eventRevisions.$inferSelect;
+export type EventRevisionInsert = typeof eventRevisions.$inferInsert;
 export type MechanismRow = typeof mechanisms.$inferSelect;
 export type MechanismInsert = typeof mechanisms.$inferInsert;
 export type IngestRunRow = typeof ingestRuns.$inferSelect;

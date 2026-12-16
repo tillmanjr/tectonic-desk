@@ -8,6 +8,7 @@ import {
   type ApiMechanism,
 } from "@tectonic/shared";
 import { computed, reactive, ref, shallowRef, watch } from "vue";
+import EventRevisions from "./EventRevisions.vue";
 import MechanismBlock from "./MechanismBlock.vue";
 import { ApiRequestError, errorMessage } from "../lib/api.js";
 import { chipStyle, depthClass, DEPTH_LABEL, isHollow } from "../lib/depth.js";
@@ -101,10 +102,16 @@ watch(
   { immediate: true },
 );
 
+/** The stored depth type, else the one the panel looked up; null while neither is known. */
+const depthTypeNow = computed(() => {
+  const d = mustRef(detail, "event detail");
+  return d.depthType ?? looked.get(lookupKey(d))?.type ?? null;
+});
+
 /** The depth line's notes: how ComCat fixed or computed the depth, or the rule when it doesn't say (D-021). */
 const depthNotes = computed(() => {
   const d = mustRef(detail, "event detail");
-  const type = d.depthType ?? looked.get(lookupKey(d))?.type ?? null;
+  const type = depthTypeNow.value;
   const notes: string[] = [];
   const status = depthStatus(d.depthKm, type);
   if (status === "fixed") notes.push("fixed (operator assigned)");
@@ -194,6 +201,7 @@ function describe(m: ApiMechanism): string {
         <dt><span v-term="'event-id'">Event ID</span></dt>
         <dd>{{ derived.d.id }}</dd>
       </dl>
+      <EventRevisions :key="derived.d.id" :detail="derived.d" :depth-type="depthTypeNow" />
       <MechanismBlock
         v-if="derived.preferred !== null"
         data-tour="detail.mechanism"
