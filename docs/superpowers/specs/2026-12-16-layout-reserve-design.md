@@ -42,12 +42,12 @@ Reserve each block's space before its data arrives, paint a static shell before 
 
 ## Results
 
-Local, 2026-12-16: the production build served on 4710 with `/api` proxied to tectonicdesk.org, desktop 1460×1036, measured as the baseline was.
+Measured as the baseline was (buffered layout-shift entries after a reload, warm cache). Local: the production build on 4710 with `/api` proxied to tectonicdesk.org, 1460×1036. Production: after the deploy of #153 on 2026-12-16, 1363×1054.
 
-| Page        | CLS before (production) | CLS after (local) | What is left                                                           |
-| ----------- | ----------------------- | ----------------- | ---------------------------------------------------------------------- |
-| Active      | 0.951                   | 0.002             | the region tabs filling in the top bar                                 |
-| Earthquakes | 0.983                   | 0.031             | the 3 reserved card rows settling to the 2 that qualifying events fill |
-| Volcanoes   | 0.997                   | 0.055             | the same, 3 reserved volcano rows to 2                                 |
+| Page        | CLS before (production) | After, local | After, production | What is left                                                           |
+| ----------- | ----------------------- | ------------ | ----------------- | ---------------------------------------------------------------------- |
+| Active      | 0.951                   | 0.002        | 0.002             | the region tabs filling in the top bar                                 |
+| Earthquakes | 0.983                   | 0.031        | 0.036             | the 3 reserved card rows settling to the 2 that qualifying events fill |
+| Volcanoes   | 0.997                   | 0.055        | 0.065             | the same, 3 reserved volcano rows to 2                                 |
 
-The card rows can only reserve the reader's setting; fewer qualifying events than that leave space that closes when the list arrives. Not yet measured: production after deploy (P2), and iPad sizes (the browser window would not resize).
+P2 holds on desktop. The card rows can only reserve the reader's setting; fewer qualifying events than that leave space that closes when the list arrives (remembering the last row count per page would close most of it). First paint on production was 120 to 132 ms on a warm cache, as before. Not measured: iPad sizes (the browser window would not resize) and a cold-cache first paint.
