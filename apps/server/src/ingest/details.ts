@@ -38,7 +38,8 @@ async function processCandidate(
       const upserted = await upsertEvents(tx, [event]);
       for (const m of mechanisms) await upsertMechanism(tx, m);
       for (const key of deleted) await deleteMechanism(tx, key);
-      await markDetailChecked(tx, id, event.updated);
+      // The detail may answer under another id that has replaced the candidate.
+      await markDetailChecked(tx, [id, event.id], event.updated);
       return upserted.merged;
     });
     result.fetched += 1;
