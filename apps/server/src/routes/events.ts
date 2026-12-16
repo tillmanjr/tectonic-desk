@@ -28,6 +28,7 @@ import {
   storeDepthType,
   summarizeEvents,
 } from "../repositories/events.js";
+import { listRevisions } from "../repositories/revisions.js";
 import { UsgsHttpError } from "../usgs/client.js";
 import { originDepth } from "../usgs/parse.js";
 
@@ -74,7 +75,7 @@ export const eventRoutes: FastifyPluginCallback = (app, _opts, done) => {
     const event = await getEvent(app.db, id);
     if (!event) throw notFound("event not found");
     cacheFor(reply, 60);
-    return toApiEventDetail(event);
+    return toApiEventDetail(event, await listRevisions(app.db, id));
   });
 
   // The origin's depth type (D-021): answered from the store when known, else read from the

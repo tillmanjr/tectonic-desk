@@ -1,5 +1,6 @@
 import type {
   BBox,
+  EventRevision,
   StoredEvent,
   StoredMechanism,
   StoredVolcanoReport,
@@ -25,10 +26,15 @@ export interface ApiEvent extends Omit<
   mechanisms: ApiMechanism[];
 }
 
-/** One event with every mechanism product and the raw USGS feed properties. */
+/** A revision as the API sends it, within its event's detail. */
+export type ApiRevision = Omit<Json<EventRevision>, "eventId">;
+
+/** One event with every mechanism product, the raw USGS feed properties and its revisions, oldest first. */
 export interface ApiEventDetail extends Omit<Json<StoredEvent>, "raw"> {
   mechanisms: ApiMechanism[];
   usgs: Record<string, unknown>;
+  /** Absent from a response cached before revisions were sent. */
+  revisions?: ApiRevision[];
 }
 
 /**

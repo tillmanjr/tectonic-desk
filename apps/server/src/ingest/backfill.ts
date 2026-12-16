@@ -1,4 +1,4 @@
-import type { BBox } from "@tectonic/shared";
+import type { BBox, RevisionSource } from "@tectonic/shared";
 import { recordWindow, windowCovered } from "../repositories/catalog-windows.js";
 import { upsertEvents, type UpsertResult } from "../repositories/events.js";
 import { finishRun, startRun, updateRunDetail } from "../repositories/ingest-runs.js";
@@ -54,6 +54,8 @@ export const addUpserts = (a: UpsertResult, b: UpsertResult): UpsertResult => ({
 });
 
 export interface LoadSettings {
+  /** Labels the revisions the load writes (D-023); a manual backfill by default. */
+  source?: RevisionSource;
   minMagnitude: number | null;
   bbox: BBox | undefined;
   pageLimit: number;
@@ -88,7 +90,10 @@ export async function loadWindow(
     const parsed = parseFeedFeatures(doc, ctx.log);
     load.pages += 1;
     for (const e of parsed) load.ids.push(e.id);
-    load.events = addUpserts(load.events, await upsertEvents(ctx.db, parsed));
+    load.events = addUpserts(
+      load.events,
+      await upsertEvents(ctx.db, parsed, s.source ?? "backfill"),
+    );
     if (parsed.length < s.pageLimit) return load;
     const last = parsed[parsed.length - 1];
     if (!last || last.time.getTime() <= cursor.getTime()) {

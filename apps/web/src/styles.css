@@ -1013,6 +1013,32 @@ tr.ev:hover td {
 tr.ev.sel td {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
+.revisions {
+  margin: 6px 0 10px;
+  font-size: 12px;
+}
+.revtoggle {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink);
+  padding: 4px 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.revtoggle:hover,
+.revtoggle[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.revisions ol {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+.revisions li {
+  margin: 3px 0;
+}
 .dchip {
   display: inline-block;
   width: 9px;

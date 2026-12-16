@@ -150,6 +150,7 @@ export async function rereadCatalog(
     for (const w of windows) {
       const bbox = w.bbox === null ? undefined : bboxString.parse(w.bbox);
       const load = await loadWindow(ctx, w, {
+        source: "reread",
         minMagnitude: w.minMag,
         bbox,
         pageLimit: opts.pageLimit ?? 20_000,

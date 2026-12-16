@@ -36,7 +36,7 @@ async function processCandidate(
     const { mechanisms, deleted } = parseProducts(detail, ctx.log);
     // Counted only after commit: a rolled-back merge is retried next run.
     const merged = await ctx.db.transaction(async (tx) => {
-      const upserted = await upsertEvents(tx, [event]);
+      const upserted = await upsertEvents(tx, [event], "detail");
       for (const m of mechanisms) await upsertMechanism(tx, m);
       for (const key of deleted) await deleteMechanism(tx, key);
       // The detail may answer under another id that has replaced the candidate.

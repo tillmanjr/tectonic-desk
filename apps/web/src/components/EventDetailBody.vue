@@ -8,6 +8,7 @@ import {
   type ApiMechanism,
 } from "@tectonic/shared";
 import { computed, reactive, ref, shallowRef, watch } from "vue";
+import EventRevisions from "./EventRevisions.vue";
 import MechanismBlock from "./MechanismBlock.vue";
 import { ApiRequestError, errorMessage } from "../lib/api.js";
 import { chipStyle, depthClass, DEPTH_LABEL, isHollow } from "../lib/depth.js";
@@ -194,6 +195,7 @@ function describe(m: ApiMechanism): string {
         <dt><span v-term="'event-id'">Event ID</span></dt>
         <dd>{{ derived.d.id }}</dd>
       </dl>
+      <EventRevisions :key="derived.d.id" :detail="derived.d" />
       <MechanismBlock
         v-if="derived.preferred !== null"
         data-tour="detail.mechanism"
