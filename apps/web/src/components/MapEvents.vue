@@ -3,7 +3,7 @@ import type { ApiEvent, ApiMechanism } from "@tectonic/shared";
 import { computed } from "vue";
 import { beachballUrl } from "../lib/beachball.js";
 import { cssVar } from "../lib/colors.js";
-import { depthColor, depthVar } from "../lib/depth.js";
+import { depthColor, depthVar, isHollow, statusOf } from "../lib/depth.js";
 import type { MapFrame } from "../lib/geo.js";
 import { THEME, useInjected } from "../lib/keys.js";
 import { beachballSize, markerRadius, ZOOM_SHRINK } from "../lib/markers.js";
@@ -101,8 +101,9 @@ function hover(ev: MouseEvent, e: ApiEvent): void {
         stroke: p.e.id === selectedId ? 'var(--ink)' : depthColor(p.e.depthKm),
         cursor: 'pointer',
       }"
-      fill-opacity="0.45"
+      :fill-opacity="isHollow(p.e) ? 0 : 0.45"
       stroke-opacity="0.95"
+      :data-depth="statusOf(p.e)"
       :stroke-width="p.e.id === selectedId ? 2.2 : 1.1"
       vector-effect="non-scaling-stroke"
       @click.stop="emit('select', p.e.id)"
@@ -124,6 +125,18 @@ function hover(ev: MouseEvent, e: ApiEvent): void {
         :y="b.y - sizeOf(b) / 2"
         :width="sizeOf(b)"
         :height="sizeOf(b)"
+      />
+      <circle
+        v-if="isHollow(b.e)"
+        class="fixedring"
+        :cx="b.x"
+        :cy="b.y"
+        :r="sizeOf(b) / 2 + 1 / k"
+        fill="none"
+        :style="{ stroke: depthColor(b.e.depthKm) }"
+        stroke-width="1.5"
+        stroke-dasharray="3 2"
+        vector-effect="non-scaling-stroke"
       />
       <circle
         v-if="b.e.id === selectedId"

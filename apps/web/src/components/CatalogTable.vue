@@ -3,7 +3,7 @@ import type { ApiEvent } from "@tectonic/shared";
 import { computed, ref, watch } from "vue";
 import RangeInputs from "./RangeInputs.vue";
 import TableFilterHead from "./TableFilterHead.vue";
-import { depthColor } from "../lib/depth.js";
+import { chipStyle, isHollow } from "../lib/depth.js";
 import { dateBoundsFor, parseDate } from "../lib/filters.js";
 import { fmtInt, fmtMag, fmtStamp, placeOf } from "../lib/format.js";
 import { CATALOG, CLOCK, SELECT, useInjected, ZONE } from "../lib/keys.js";
@@ -191,7 +191,7 @@ const ariaSort = (k: SortKey): "ascending" | "descending" | undefined =>
                 }}<span v-if="e.magType !== null" class="magtype">{{ e.magType }}</span>
               </td>
               <td class="num">
-                <span class="dchip" :style="{ background: depthColor(e.depthKm) }"></span
+                <span class="dchip" :class="{ hollow: isHollow(e) }" :style="chipStyle(e)"></span
                 >{{ e.depthKm === null ? "—" : e.depthKm.toFixed(0) }}
               </td>
               <td>

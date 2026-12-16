@@ -1,4 +1,11 @@
-import { planesFromAxes, type Event, type Mechanism, type MechanismKind } from "@tectonic/shared";
+import {
+  NO_DEPTH_TYPE,
+  normalizeDepthType,
+  planesFromAxes,
+  type Event,
+  type Mechanism,
+  type MechanismKind,
+} from "@tectonic/shared";
 import type { IngestLogger } from "../ingest/context.js";
 import type { MechanismKey } from "../repositories/mechanisms.js";
 import {
@@ -39,6 +46,28 @@ export function featureToEvent(f: Feature): Event {
     eventType: p.type ?? null,
     types: (p.types ?? "").split(",").filter((s) => s.length > 0),
     raw,
+  };
+}
+
+/**
+ * The depth an event's detail document describes and how it was found: the
+ * type of the live origin at that depth, else of the most preferred (then
+ * latest) live origin, else `none`.
+ */
+export function originDepth(detail: DetailDocument): { depthKm: number | null; depthType: string } {
+  const depthKm = detail.geometry.coordinates[2] ?? null;
+  const origins = (detail.properties.products?.origin ?? []).flatMap((o) => {
+    const parsed = productSchema.safeParse(o);
+    return parsed.success && parsed.data.status !== "DELETE" ? [parsed.data] : [];
+  });
+  const weight = (o: Product): number => o.preferredWeight ?? 0;
+  const byPreference = [...origins].sort(
+    (a, b) => weight(b) - weight(a) || b.updateTime - a.updateTime,
+  );
+  const chosen = origins.find((o) => Number(o.properties.depth) === depthKm) ?? byPreference[0];
+  return {
+    depthKm,
+    depthType: normalizeDepthType(chosen?.properties["depth-type"]) ?? NO_DEPTH_TYPE,
   };
 }
 
