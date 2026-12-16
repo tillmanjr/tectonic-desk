@@ -89,7 +89,7 @@ export const GLOSSARY = {
     area: "earthquakes",
     short:
       "Hypocentral depth below sea level, classed shallow (< 70 km), intermediate (70–300 km) or deep (> 300 km).",
-    long: "Markers are coloured by these classes. Depth is the least well constrained coordinate of an origin; many shallow events are fixed at a default (10 km is common) when the network cannot resolve it.",
+    long: "Markers are coloured by these classes. Depth is the least well constrained coordinate of an origin; many shallow events are fixed at a default (33 km in the older NEIC catalogue, 10 km since) when the network cannot resolve it. A hollow marker or chip means ComCat records the depth as operator assigned or, where it records no depth type, that the depth is exactly 0, 5, 10, 15, 33 or 35 km, a conventional value that is probably fixed. The event panel asks ComCat and says which.",
     see: ["centroid-depth", "epicentre"],
     dive: "chart-depth",
   },

@@ -68,7 +68,7 @@ export const MAP_LAYERS: Tour = {
     {
       id: "legend",
       title: "The legend",
-      body: "The depth classes with their colours, the marker sizes at the magnitude floor in force, how beachballs are shaded, and a row for each layer that is on: the plate classes, the fault ages, the field's ramp, the aurora probabilities, the ShakeMap intensities. On a touch screen it adds how to move the map.",
+      body: "The depth classes with their colours, the marker sizes at the magnitude floor in force, how beachballs are shaded, and a row for each layer that is on: the plate classes, the fault ages, the field's ramp, the aurora probabilities, the ShakeMap intensities, and hollow markers for fixed or conventional depths. On a touch screen it adds how to move the map.",
       targets: ["map.legend"],
     },
     {

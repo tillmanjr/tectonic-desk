@@ -118,6 +118,7 @@ export function fakeApi(over: Partial<ApiClient> = {}): ApiClient {
       usgs: { title: "M 5.5" },
     }),
     shakemap: vi.fn().mockResolvedValue(shakeMap()),
+    depthType: vi.fn().mockResolvedValue({ depthType: null }),
     status: vi.fn().mockResolvedValue(status()),
     geo: vi
       .fn()

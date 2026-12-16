@@ -75,6 +75,7 @@ export function event(over: Partial<ApiEvent> = {}): ApiEvent {
     tsunami: false,
     eventType: "earthquake",
     types: ["moment-tensor"],
+    depthType: null,
     mechanisms: [],
     ...over,
   };

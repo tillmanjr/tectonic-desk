@@ -26,6 +26,7 @@ export function rowToEvent(row: EventRow): StoredEvent {
     firstSeen: row.firstSeen,
     lastSeen: row.lastSeen,
     detailCheckedUpdated: row.detailCheckedUpdated,
+    depthType: row.depthType,
   };
 }
 
