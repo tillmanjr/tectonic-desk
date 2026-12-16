@@ -4,6 +4,7 @@ import {
   countEvents,
   getEvent,
   gridEvents,
+  listEvents,
   listEventsWithPreferred,
   summarizeEvents,
   upsertEvents,
@@ -195,6 +196,53 @@ describe.skipIf(!docker)("API repository reads", () => {
       { lat: -15, lon: 175, count: 1, maxMag: 5.5 },
     ]);
     expect(await gridEvents(t.db, { since, minMag: 9 }, 1)).toEqual([]);
+  });
+
+  it("narrows the count, summary and grid by a depth range, leaving out events without a depth (item 7)", async () => {
+    const at = (s: string) => new Date(s);
+    await upsertEvents(t.db, [
+      makeEvent({
+        id: "shallow",
+        time: at("2025-01-01T00:00:00Z"),
+        depthKm: 10,
+        latitude: 0.5,
+        longitude: 0.5,
+      }),
+      makeEvent({
+        id: "inter",
+        time: at("2025-01-02T00:00:00Z"),
+        depthKm: 120,
+        latitude: 0.5,
+        longitude: 0.5,
+      }),
+      makeEvent({
+        id: "deep",
+        time: at("2025-01-03T00:00:00Z"),
+        depthKm: 550,
+        latitude: 0.5,
+        longitude: 0.5,
+      }),
+      makeEvent({
+        id: "none",
+        time: at("2025-01-04T00:00:00Z"),
+        depthKm: null,
+        latitude: 0.5,
+        longitude: 0.5,
+      }),
+    ]);
+    const since = at("2025-01-01T00:00:00Z");
+    expect(await countEvents(t.db, { since })).toBe(4);
+    expect(await countEvents(t.db, { since, minDepth: 70, maxDepth: 300 })).toBe(1);
+    expect(await countEvents(t.db, { since, minDepth: 70 })).toBe(2);
+    expect(await countEvents(t.db, { since, maxDepth: 300 })).toBe(2);
+    const bins = await summarizeEvents(t.db, { since, minDepth: 70, maxDepth: 300 }, "day");
+    expect(bins.map((b) => [b.start.toISOString(), b.count])).toEqual([
+      ["2025-01-02T00:00:00.000Z", 1],
+    ]);
+    expect(await gridEvents(t.db, { since, maxDepth: 300 }, 1)).toEqual([
+      { lat: 0, lon: 0, count: 2, maxMag: 5.5 },
+    ]);
+    expect((await listEvents(t.db, { since, minDepth: 500 })).map((e) => e.id)).toEqual(["deep"]);
   });
 
   it("lastSuccessfulFeedAt is null without a successful feed run", async () => {

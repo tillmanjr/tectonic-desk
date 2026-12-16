@@ -33,7 +33,14 @@ export const iso = (d: Date): string => d.toISOString();
 export const isoOrNull = (d: Date | null): string | null => (d === null ? null : d.toISOString());
 
 export function toApiFilter(q: EventsFilter): ApiEventFilter {
-  return { since: iso(q.since), until: isoOrNull(q.until), minMag: q.minMag, bbox: q.bbox };
+  return {
+    since: iso(q.since),
+    until: isoOrNull(q.until),
+    minMag: q.minMag,
+    minDepth: q.minDepth,
+    maxDepth: q.maxDepth,
+    bbox: q.bbox,
+  };
 }
 
 export function toApiMechanism(m: StoredMechanism): ApiMechanism {

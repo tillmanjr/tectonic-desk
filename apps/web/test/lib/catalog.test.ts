@@ -17,7 +17,15 @@ const list = (id: string, truncated = false) => ({
   events: [event({ id })],
   count: 1,
   truncated,
-  query: { since: "", until: null, minMag: null, bbox: null, limit: 1 },
+  query: {
+    since: "",
+    until: null,
+    minMag: null,
+    minDepth: null,
+    maxDepth: null,
+    bbox: null,
+    limit: 1,
+  },
 });
 
 const win = { since: "2026-10-01T00:00:00.000Z", until: "2026-10-05T23:59:59.999Z" };
@@ -318,14 +326,36 @@ describe("createCatalog", () => {
     });
     expect(api.summary).toHaveBeenCalledTimes(2);
     expect(c.floor.value).toBe(7);
-    c.setFilter({ ...EMPTY_FILTER, minMag: 6.5, maxDepth: 50 });
+    // Item 7: a depth range narrows the window's summary, grid and list too.
+    c.setFilter({ ...EMPTY_FILTER, minMag: 6.5, minDepth: 70, maxDepth: 300 });
     await flush();
-    expect(api.summary).toHaveBeenCalledTimes(2);
+    expect(api.summary).toHaveBeenCalledTimes(3);
+    expect(api.summary).toHaveBeenLastCalledWith({
+      ...win,
+      minMag: 6.5,
+      minDepth: 70,
+      maxDepth: 300,
+      bbox: "-136,27,-104,53",
+    });
+    expect(vi.mocked(api.events).mock.lastCall?.[0]).toMatchObject({ minDepth: 70, maxDepth: 300 });
+    // A magnitude ceiling stays a list-only refinement.
+    c.setFilter({ ...EMPTY_FILTER, minMag: 6.5, minDepth: 70, maxDepth: 300, maxMag: 8 });
+    await flush();
+    expect(api.summary).toHaveBeenCalledTimes(3);
+    c.setFilter({ ...EMPTY_FILTER, minMag: 6.5, maxDepth: 300 });
+    await flush();
+    expect(api.summary).toHaveBeenCalledTimes(4);
+    expect(api.summary).toHaveBeenLastCalledWith({
+      ...win,
+      minMag: 6.5,
+      maxDepth: 300,
+      bbox: "-136,27,-104,53",
+    });
     c.setRange(null);
     expect(c.stats.value).toBeNull();
     c.setFilter({ ...EMPTY_FILTER, minMag: 7 });
     await flush();
-    expect(api.summary).toHaveBeenCalledTimes(2);
+    expect(api.summary).toHaveBeenCalledTimes(4);
   });
   it("keeps the old window and reports the error when the grid fails", async () => {
     const api = raisedApi();

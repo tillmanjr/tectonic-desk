@@ -30,6 +30,8 @@ describe("parseEventsQuery", () => {
       since: WEEK_AGO,
       until: null,
       minMag: null,
+      minDepth: null,
+      maxDepth: null,
       bbox: null,
       limit: 500,
     });
@@ -61,6 +63,22 @@ describe("parseEventsQuery", () => {
     });
   });
 
+  it("parses a depth range and rejects one that is inverted or out of bounds (item 7)", () => {
+    expect(parseEventsQuery({ minDepth: "70", maxDepth: "300" }, NOW)).toMatchObject({
+      minDepth: 70,
+      maxDepth: 300,
+    });
+    expect(parseEventsFilter({ maxDepth: "33" }, NOW)).toMatchObject({
+      minDepth: null,
+      maxDepth: 33,
+    });
+    expect(issuesOf(() => parseEventsFilter({ minDepth: "300", maxDepth: "70" }, NOW))).toEqual([
+      { path: "maxDepth", message: "maxDepth must not be below minDepth" },
+    ]);
+    expect(issuesOf(() => parseEventsFilter({ minDepth: "-20" }, NOW))[0]?.path).toBe("minDepth");
+    expect(issuesOf(() => parseEventsFilter({ maxDepth: "deep" }, NOW))[0]?.path).toBe("maxDepth");
+  });
+
   it("rejects until before since, including before the default since", () => {
     expect(
       issuesOf(() => parseEventsQuery({ since: "2026-10-02", until: "2026-10-01" }, NOW)),
@@ -88,13 +106,33 @@ describe("parseEventsQuery", () => {
 describe("toListFilter", () => {
   it("drops null filters so optional properties stay absent", () => {
     expect(
-      toListFilter({ since: WEEK_AGO, until: null, minMag: null, bbox: null, limit: 5 }),
+      toListFilter({
+        since: WEEK_AGO,
+        until: null,
+        minMag: null,
+        minDepth: null,
+        maxDepth: null,
+        bbox: null,
+        limit: 5,
+      }),
     ).toEqual({ since: WEEK_AGO, limit: 5 });
     const bbox = { minLon: 0, minLat: 0, maxLon: 1, maxLat: 1 };
-    expect(toListFilter({ since: WEEK_AGO, until: NOW, minMag: 3, bbox, limit: 5 })).toEqual({
+    expect(
+      toListFilter({
+        since: WEEK_AGO,
+        until: NOW,
+        minMag: 3,
+        minDepth: 70,
+        maxDepth: 300,
+        bbox,
+        limit: 5,
+      }),
+    ).toEqual({
       since: WEEK_AGO,
       until: NOW,
       minMag: 3,
+      minDepth: 70,
+      maxDepth: 300,
       bbox,
       limit: 5,
     });
@@ -107,6 +145,8 @@ describe("aggregate queries", () => {
       since: WEEK_AGO,
       until: null,
       minMag: null,
+      minDepth: null,
+      maxDepth: null,
       bbox: null,
     });
     expect(issuesOf(() => parseEventsFilter({ limit: 5 }, NOW))).toEqual([
