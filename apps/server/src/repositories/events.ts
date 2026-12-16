@@ -43,6 +43,8 @@ export interface EventsWhere {
   since?: Date;
   until?: Date;
   minMag?: number;
+  minDepth?: number;
+  maxDepth?: number;
   bbox?: BBox;
 }
 
@@ -183,6 +185,8 @@ function whereOf(filter: EventsWhere): SQL | undefined {
   if (filter.since) conditions.push(gte(events.time, filter.since));
   if (filter.until) conditions.push(lte(events.time, filter.until));
   if (filter.minMag !== undefined) conditions.push(gte(events.mag, filter.minMag));
+  if (filter.minDepth !== undefined) conditions.push(gte(events.depthKm, filter.minDepth));
+  if (filter.maxDepth !== undefined) conditions.push(lte(events.depthKm, filter.maxDepth));
   if (filter.bbox) conditions.push(bboxCondition(filter.bbox));
   return conditions.length ? and(...conditions) : undefined;
 }

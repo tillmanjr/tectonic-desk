@@ -142,7 +142,8 @@ the page is at http://localhost:4710 and `/api` is proxied to port 4711.
   `?tz=local`) and the theme, which follows the system by default and cycles auto, light, dark.
 - The focal-mechanism math lives in `packages/shared`; only the canvas raster is in the web app.
 - The filter bar above the map narrows magnitude and depth (inclusive, either bound optional) for
-  the map, catalog and charts; the summary tiles and major events stay unfiltered (a region's
+  the map, catalog and charts (on a loaded window the depth range also narrows the overview bars
+  and Density shading); the summary tiles and major events stay unfiltered (a region's
   near-fault choice narrows them too). Filters live in
   the URL (`minMag`, `maxMag`, `minDepth`, `maxDepth`); the magnitude minimum cannot go below the
   view's floor, and the b-value's Mc rises with it.

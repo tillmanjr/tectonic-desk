@@ -44,6 +44,8 @@ export interface ApiEventFilter {
   since: string;
   until: string | null;
   minMag: number | null;
+  minDepth: number | null;
+  maxDepth: number | null;
   bbox: BBox | null;
 }
 

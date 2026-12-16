@@ -69,6 +69,8 @@ describe.skipIf(!docker)("events routes", () => {
         since: "2026-10-06T12:00:00.000Z",
         until: null,
         minMag: null,
+        minDepth: null,
+        maxDepth: null,
         bbox: null,
         limit: 500,
       },
@@ -102,7 +104,14 @@ describe.skipIf(!docker)("events routes", () => {
     expect(count.headers["cache-control"]).toBe("public, max-age=60");
     expect(count.json<ApiEventCount>()).toEqual({
       count: 2,
-      query: { since: daysAgo(7).toISOString(), until: null, minMag: 3, bbox: null },
+      query: {
+        since: daysAgo(7).toISOString(),
+        until: null,
+        minMag: 3,
+        minDepth: null,
+        maxDepth: null,
+        bbox: null,
+      },
     });
     expect((await get("/api/events/count?limit=5")).statusCode).toBe(400);
 
