@@ -40,7 +40,7 @@ Suggested order: 2's first step (does GVP still accept a home Chrome?), then 1, 
 
 ## 3. A reissued notice counts as a change
 
-- **Wrong:** `recordStatuses` inserts a row when the level, the colour *or the notice time* differs (`apps/server/src/repositories/volcano-status.ts:21-38`), and `statusChanges` counts every row after the first (`:41-57`). A new notice at the same level counts as one of the tile's "agency level or colour changes in 7 days" (`VolcanoTiles.vue:37`).
+- **Wrong:** `recordStatuses` inserts a row when the level, the colour _or the notice time_ differs (`apps/server/src/repositories/volcano-status.ts:21-38`), and `statusChanges` counts every row after the first (`:41-57`). A new notice at the same level counts as one of the tile's "agency level or colour changes in 7 days" (`VolcanoTiles.vue:37`).
 - **Seen:** production on 2026-12-21. Of the 10 changes in 7 days, 7 are Kīlauea at ADVISORY/YELLOW throughout: HVO's daily notices during the pause before episode 59.
 - **Fix:** keep the notice rows (they carry the synopsis history the panel shows), but count a row as a change only when its level or colour differs from the row before it for that volcano. Check the panel's record list still reads right (`apps/web/src/lib/deep/volcano.ts:42` calls it "every level or colour this site has recorded").
 - **Scenarios:**
