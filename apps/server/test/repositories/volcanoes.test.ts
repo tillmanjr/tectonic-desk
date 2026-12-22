@@ -97,6 +97,48 @@ describe.skipIf(!docker)("volcano repositories and jobs", () => {
     await recordStatuses(t.db, [{ ...reissue(7), level: "WATCH", color: "RED" }]);
     expect(await statusChanges(t.db, at("2026-12-17T00:00:00Z"))).toHaveLength(1);
   });
+  it("dates every row's level from the start of its unbroken run at that level and colour", async () => {
+    const [kilauea] = parseHans(hansMonitored, hansElevated, t0).filter((s) => s.key === "332010");
+    if (kilauea === undefined) throw new Error("fixture lacks Kilauea");
+    const at = (iso: string) => new Date(iso);
+    const row = (day: string, level: string, color: string) => ({
+      ...kilauea,
+      level,
+      color,
+      synopsis: `notice ${day}`,
+      noticeAt: at(`2026-12-${day}T18:00:00Z`),
+      observedAt: at(`2026-12-${day}T18:05:00Z`),
+    });
+    // WATCH, then ADVISORY with two reissues, then WATCH again with one reissue.
+    for (const r of [
+      row("01", "WATCH", "ORANGE"),
+      row("02", "WATCH", "ORANGE"),
+      row("08", "ADVISORY", "YELLOW"),
+      row("09", "ADVISORY", "YELLOW"),
+      row("10", "ADVISORY", "YELLOW"),
+      row("14", "WATCH", "ORANGE"),
+      row("21", "WATCH", "ORANGE"),
+    ])
+      await recordStatuses(t.db, [r]);
+    // The current status dates its level from the latest return to WATCH, not the first WATCH or the reissue.
+    const latest = (await latestStatuses(t.db)).find((r) => r.key === "332010");
+    expect(latest?.synopsis).toBe("notice 21");
+    expect(latest?.levelSince).toEqual(at("2026-12-14T18:05:00Z"));
+    // The history carries it on every row; a row that began its level has it equal to its own time.
+    const history = await statusHistory(t.db, 332010);
+    expect(history.map((r) => [r.synopsis, r.levelSince.toISOString().slice(8, 10)])).toEqual([
+      ["notice 21", "14"],
+      ["notice 14", "14"],
+      ["notice 10", "08"],
+      ["notice 09", "08"],
+      ["notice 08", "08"],
+      ["notice 02", "01"],
+      ["notice 01", "01"],
+    ]);
+    // A change is the start of its own run.
+    const changes = await statusChanges(t.db, at("2026-12-01T00:00:00Z"));
+    expect(changes.every((r) => r.levelSince.getTime() === r.observedAt.getTime())).toBe(true);
+  });
   it("upserts weekly report entries by volcano and week and lists the latest weeks", async () => {
     expect(await listReports(t.db, 4)).toEqual([]);
     const entries = parseWeeklyReport(weeklyRss, t0);

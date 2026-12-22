@@ -39,7 +39,7 @@ export const VOLCANO_STATUS: Tour = {
     {
       id: "history",
       title: "The history",
-      body: "Every notice this site has recorded, newest first, with its level and colour: when it was seen, the synopsis of the agency's notice, and a link to the notice itself. The first record of a volcano is where this site started watching, and a new notice at the same level and colour is not a change; only those count toward the page's status changes.",
+      body: 'Every notice this site has recorded, newest first, with its level and colour: when it was seen, the synopsis of the agency\'s notice, and a link to the notice itself. The first record of a volcano is where this site started watching, and a new notice at the same level and colour reads "notice seen", not "since": it is not a change, and only changes count toward the page\'s status changes.',
       targets: ["volcano.status"],
       enter: kilauea,
     },
