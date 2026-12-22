@@ -20,6 +20,8 @@ export default defineConfigWithVueTs(
       "**/.cache/",
       "quake/",
       "**/drizzle/migrations/",
+      // Hand-written types for the plain-JS scripts the server tests import; no TS project holds them.
+      "scripts/*.d.ts",
     ],
   },
   js.configs.recommended,

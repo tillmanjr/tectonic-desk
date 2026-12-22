@@ -10,16 +10,14 @@ covers:
 
 Problems found while preparing article 3 of "Data for a Geologist's Desk" (`../tectonic-desk-writings`), checked against `main` at 979a275 and on production on 2026-12-21. The article waits for these fixes, then tells the lapse as history. Each item says what is wrong, how it was seen, where to look, scenarios to turn into failing tests, and what the article needs. Delete an item when it ships, and tell the writings repo; delete the file when all four have.
 
-Item 1 (the weekly report says how old it is) shipped in `fix/volcano-report-age`. 2's first step was done on 2026-12-21: GVP still serves the feed to Chrome on the dev PC (23 items). Next: the rest of 2, then 3 and 4.
+Item 1 (the weekly report says how old it is) shipped in `fix/volcano-report-age`. 2's first step was done on 2026-12-21: GVP still serves the feed to Chrome on the dev PC (23 items). Next: the rest of 2 (see below), then 3 and 4.
 
 ## 2. The mirror stopped
 
 - **Wrong:** the mirror runs only by hand (`docs/operations.md`, line 15, D-002), and the `feeds` branch it pushes to is gone from GitHub, so `WEEKLY_REPORT_MIRROR_URL` (`apps/server/src/volcano/client.ts`, lines 17–18) answers 404. The script's `git fetch origin feeds` fails without the branch.
 - **Seen:** every `volcano_reports` run since 2026-11-25 fails with "https://volcano.si.edu/news/WeeklyVolcanoRSS.xml answered 403; mirror: …/feeds/WeeklyVolcanoRSS.xml answered 404" (115 such runs in the ledger on 2026-12-21). The last refresh from home was 2026-10-22.
-- **First step:** `pnpm feeds:mirror --no-push` from the dev PC, to learn whether GVP still accepts a home Chrome. If it refuses that too, stop and tell the author: the article changes, and so does this item.
-- **Fix:**
-  - The script recreates `feeds` (an orphan branch holding only `WeeklyVolcanoRSS.xml`) when it is missing.
-  - The author's decision: a Windows scheduled task on the dev PC runs `pnpm feeds:mirror` every 6 hours. It may later move to the Mac mini (M2) or the Ubuntu NUC, so keep the script free of Windows-only assumptions (`CHROME_PATH` already covers the browser), and document the task in `docs/operations.md` with a note on doing the same with launchd or cron.
+- **Done on `fix/volcano-mirror` (D-027):** GVP still serves the feed to Chrome on the dev PC (2026-12-21; its newest report is dated 2 December). The script recreates `feeds` when it is missing, committing with git plumbing, and `docs/operations.md` documents the scheduled task with launchd and cron equivalents.
+- **Left:** push `feeds` once (the first `pnpm feeds:mirror`) and register the scheduled task.
 - **Scenarios:**
   - Given GVP publishes the week's report on Wednesday or Thursday, when the scheduled mirror next runs, then the site shows the new week within one server poll (6 hours).
   - Given the dev PC is off for a week, then the site keeps the old week and the tile marks it out of date; nothing fails silently.
