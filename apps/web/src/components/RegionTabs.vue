@@ -142,13 +142,18 @@ onUnmounted(closeMenu);
     </button>
     <button
       v-if="labsOn"
-      v-hint="'Define your own region: a box, what it shows, and which faults or volcanoes'"
+      v-hint="
+        icons
+          ? 'New region · define your own: a box, what it shows, and which faults or volcanoes'
+          : 'Define your own region: a box, what it shows, and which faults or volcanoes'
+      "
       type="button"
       class="newregion"
       aria-label="New region"
       @click="emit('create')"
     >
-      ＋
+      <HeaderIcon v-if="icons" name="add" />
+      <template v-else>＋</template>
     </button>
     <div v-if="menuOpen" class="regionmenu" role="menu">
       <div v-for="r in layout.more" :key="r.id" class="mrow">

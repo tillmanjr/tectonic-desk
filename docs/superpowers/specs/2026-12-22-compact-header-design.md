@@ -39,7 +39,7 @@ The header's buttons take much of the top bar's width. Settings → Header butto
 | H7  | icons, not enough room (iPad portrait) | the header lays out  | the pages keep the first line with Help and Settings, the region tabs take the line below, and the title does not wrap                       |
 | H8  | the reader picks Icons, then reloads   | the page loads       | the header is in icons (`headerButtons` in `tectonic.settings`); an unknown stored value reads as words                                      |
 
-H6 and H7 are the existing one-line check (`watchOneLine`), which now measures the narrower icon buttons; the icon form adds only that the title never wraps.
+H6 and H7 are the existing one-line check (`watchOneLine`), which now measures the narrower icon buttons; the icon form adds only that the title never wraps. In both forms the title is at least 50 px tall (Help's 8 px top, a 34 px pill, 8 px again), so the pills on its line centre exactly where Help and Settings are pinned; a stylesheet test keeps that arithmetic. In icons, New region shows a plus glyph, hinted "New region · …".
 
 ## Short names
 

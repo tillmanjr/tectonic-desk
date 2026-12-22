@@ -141,6 +141,11 @@ describe("the compact header", () => {
     expect(wc?.find("svg.hicon").exists()).toBe(true);
     const mine = tabs.filter((t) => t.classes("mine")).map((t) => t.find(".short").text());
     expect(mine).toEqual(["CAS", "PN"]);
+    const add = w.find(".tabs .newregion");
+    expect(add.find("svg.hicon").exists()).toBe(true);
+    expect(add.text()).toBe("");
+    expect(add.attributes("aria-label")).toBe("New region");
+    expect(add.attributes("data-hint")).toMatch(/^New region · /);
   });
 
   it("H4: with more regions than fit, More shows its glyph and how many it holds", async () => {
