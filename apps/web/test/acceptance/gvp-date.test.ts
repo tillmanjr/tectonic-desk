@@ -1,4 +1,4 @@
-// Acceptance test for dating the GVP reference data (docs/backlog-from-writings-2026-12-21.md,
+// Acceptance test for dating the GVP reference data (the volcano backlog of 2026-12-21, now in git history,
 // item 4): the fixture's files were pulled on 2026-10-17.
 import { flushPromises } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";

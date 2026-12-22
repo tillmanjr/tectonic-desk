@@ -1,4 +1,4 @@
-// Acceptance tests for dating the weekly volcano report (docs/backlog-from-writings-2026-12-21.md,
+// Acceptance tests for dating the weekly volcano report (the volcano backlog of 2026-12-21, now in git history,
 // item 1). The report's `week` is its publication date; it covers the seven days before.
 import type { ApiVolcanoReport } from "@tectonic/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";

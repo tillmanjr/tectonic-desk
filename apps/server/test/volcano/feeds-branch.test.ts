@@ -1,4 +1,4 @@
-// The weekly report mirror's git side (scripts/feeds-branch.js; docs/backlog-from-writings-2026-12-21.md,
+// The weekly report mirror's git side (scripts/feeds-branch.js; the volcano backlog of 2026-12-21, now in git history,
 // item 2): it must recreate `feeds` when the branch is missing, and leave it alone when nothing changed.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
