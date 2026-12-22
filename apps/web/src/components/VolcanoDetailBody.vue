@@ -3,7 +3,7 @@ import type { ApiVolcanoDetail, Eruption } from "@tectonic/shared";
 import { computed, ref, shallowRef, watch } from "vue";
 import NearbyQuakes from "./NearbyQuakes.vue";
 import { errorMessage } from "../lib/api.js";
-import { fmtCoord, fmtStamp } from "../lib/format.js";
+import { fmtCoord, fmtDay, fmtStamp } from "../lib/format.js";
 import { API, CLOCK, useInjected, VOLCANOES, ZONE } from "../lib/keys.js";
 import {
   aviationColor,
@@ -196,6 +196,9 @@ const gvpUrl = (number: number): string =>
             </li>
           </ul>
         </template>
+        <p v-if="store.pulledAt.value !== null" class="asof">
+          GVP data as of {{ fmtDay(store.pulledAt.value) }}
+        </p>
       </div>
 
       <div data-tour="volcano.nearby"><NearbyQuakes :volcano="v" /></div>

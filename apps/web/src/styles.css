@@ -1109,6 +1109,12 @@ tr.ev.sel td {
   height: auto;
   display: block;
 }
+/* The date of a reference snapshot under what it feeds (the GVP pull in the volcano table and panel). */
+.asof {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 6px 0 0;
+}
 .chart .cap {
   font-size: 12.5px;
   color: var(--muted);
