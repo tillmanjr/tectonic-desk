@@ -39,9 +39,10 @@ export async function recordStatuses(
 }
 
 /**
- * Rows observed at or after `since` that follow an earlier row for the same
- * volcano, newest first: the first observation of a volcano is a baseline,
- * not a change.
+ * Rows observed at or after `since` whose level or colour differs from the
+ * volcano's row before them, newest first. The first observation of a volcano
+ * is a baseline, and a notice reissued at the same level and colour is kept
+ * for its synopsis but is not a change.
  */
 export async function statusChanges(db: Db, since: Date): Promise<VolcanoStatusRow[]> {
   return db
@@ -50,7 +51,7 @@ export async function statusChanges(db: Db, since: Date): Promise<VolcanoStatusR
     .where(
       and(
         gte(volcanoStatus.observedAt, since),
-        sql`exists (select 1 from ${volcanoStatus} p where p.source = ${volcanoStatus.source} and p.key = ${volcanoStatus.key} and p.observed_at < ${volcanoStatus.observedAt})`,
+        sql`exists (select 1 from (select p.level, p.color from ${volcanoStatus} p where p.source = ${volcanoStatus.source} and p.key = ${volcanoStatus.key} and (p.observed_at, p.id) < (${volcanoStatus.observedAt}, ${volcanoStatus.id}) order by p.observed_at desc, p.id desc limit 1) prev where prev.level is distinct from ${volcanoStatus.level} or prev.color is distinct from ${volcanoStatus.color})`,
       ),
     )
     .orderBy(desc(volcanoStatus.observedAt), desc(volcanoStatus.id));

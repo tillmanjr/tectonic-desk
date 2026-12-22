@@ -3,14 +3,13 @@ status: current
 covers:
   - scripts/weekly-report-mirror.js
   - apps/server/src/volcano/client.ts
-  - apps/server/src/repositories/volcano-status.ts
 ---
 
 # Backlog from the Medium series: volcanoes (2026-12-21)
 
 Problems found while preparing article 3 of "Data for a Geologist's Desk" (`../tectonic-desk-writings`), checked against `main` at 979a275 and on production on 2026-12-21. The article waits for these fixes, then tells the lapse as history. Each item says what is wrong, how it was seen, where to look, scenarios to turn into failing tests, and what the article needs. Delete an item when it ships, and tell the writings repo; delete the file when all four have.
 
-Item 1 (the weekly report says how old it is) shipped in `fix/volcano-report-age`. 2's first step was done on 2026-12-21: GVP still serves the feed to Chrome on the dev PC (23 items). Next: the rest of 2 (see below), then 3 and 4.
+Item 1 (the weekly report says how old it is) shipped in `fix/volcano-report-age`. 2's first step was done on 2026-12-21: GVP still serves the feed to Chrome on the dev PC (23 items). Item 3 (a reissued notice is not a change) shipped in `fix/volcano-notice-changes`. Next: the rest of 2 (see below), then 4.
 
 ## 2. The mirror stopped
 
@@ -23,17 +22,6 @@ Item 1 (the weekly report says how old it is) shipped in `fix/volcano-report-age
   - Given the dev PC is off for a week, then the site keeps the old week and the tile marks it out of date; nothing fails silently.
   - Given the fix is in, then `feeds` exists on GitHub and the mirror URL answers 200.
 - **Article:** beat 3's refusal story is three steps: scripts are refused, a datacenter browser is refused (2026-10-23), so a home machine does it on a schedule. The email to gvp@si.edu (sent 2026-10-22 20:18 Pacific) is unanswered as of 2026-12-21.
-
-## 3. A reissued notice counts as a change
-
-- **Wrong:** `recordStatuses` inserts a row when the level, the colour _or the notice time_ differs (`apps/server/src/repositories/volcano-status.ts`, lines 21–38), and `statusChanges` counts every row after the first (`:41-57`). A new notice at the same level counts as one of the tile's "agency level or colour changes in 7 days" (`VolcanoTiles.vue:37`).
-- **Seen:** production on 2026-12-21. Of the 10 changes in 7 days, 7 are Kīlauea at ADVISORY/YELLOW throughout: HVO's daily notices during the pause before episode 59.
-- **Fix:** keep the notice rows (they carry the synopsis history the panel shows), but count a row as a change only when its level or colour differs from the row before it for that volcano. Check the panel's record list still reads right (`apps/web/src/lib/deep/volcano.ts`, line 42 calls it "every level or colour this site has recorded").
-- **Scenarios:**
-  - Given Kīlauea gets a new HVO notice, still ADVISORY/YELLOW, when the 7-day tile counts, then Kīlauea adds no change, and its synopsis is the new notice's.
-  - Given Great Sitkin goes from ADVISORY/YELLOW to WATCH/ORANGE, when the tile counts, then it counts one change.
-  - Given a volcano's first recorded status, then it is still a baseline, not a change.
-- **Not a bug:** HANS lists a "Cascade Range" entry that is not a single volcano. Leave it; the article notes it.
 
 ## 4. The GVP reference data does not show its date
 
