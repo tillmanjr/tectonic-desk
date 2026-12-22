@@ -1,12 +1,28 @@
 import type { VolcanoStatus } from "@tectonic/shared";
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gte, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { volcanoStatus, type VolcanoStatusRow } from "../db/schema.js";
 
+/** A status row with the start of its unbroken run at the same level and colour. */
+export type TimedStatusRow = VolcanoStatusRow & { levelSince: Date };
+
+/**
+ * The first observation after the volcano's last earlier row at a different level or colour
+ * (or its first row ever): when the row's level and colour began.
+ */
+// Spelled out: in a select list drizzle leaves columns unqualified, which inside these subqueries
+// would name the subquery's own rows.
+const o = sql.raw(`"volcano_status"`);
+const levelSince =
+  sql<Date>`(select min(q.observed_at) from volcano_status q where q.source = ${o}.source and q.key = ${o}.key and (q.observed_at, q.id) <= (${o}.observed_at, ${o}.id) and (q.observed_at, q.id) > coalesce((select row(d.observed_at, d.id) from volcano_status d where d.source = ${o}.source and d.key = ${o}.key and (d.observed_at, d.id) < (${o}.observed_at, ${o}.id) and (d.level is distinct from ${o}.level or d.color is distinct from ${o}.color) order by d.observed_at desc, d.id desc limit 1), row('-infinity'::timestamptz, 0)))`.mapWith(
+    (v: string | Date) => new Date(v),
+  );
+const timed = { ...getTableColumns(volcanoStatus), levelSince };
+
 /** The newest row per (source, key): the current state of every monitored volcano. */
-export async function latestStatuses(db: Db): Promise<VolcanoStatusRow[]> {
+export async function latestStatuses(db: Db): Promise<TimedStatusRow[]> {
   return db
-    .selectDistinctOn([volcanoStatus.source, volcanoStatus.key])
+    .selectDistinctOn([volcanoStatus.source, volcanoStatus.key], timed)
     .from(volcanoStatus)
     .orderBy(
       volcanoStatus.source,
@@ -44,9 +60,9 @@ export async function recordStatuses(
  * is a baseline, and a notice reissued at the same level and colour is kept
  * for its synopsis but is not a change.
  */
-export async function statusChanges(db: Db, since: Date): Promise<VolcanoStatusRow[]> {
+export async function statusChanges(db: Db, since: Date): Promise<TimedStatusRow[]> {
   return db
-    .select()
+    .select(timed)
     .from(volcanoStatus)
     .where(
       and(
@@ -58,9 +74,9 @@ export async function statusChanges(db: Db, since: Date): Promise<VolcanoStatusR
 }
 
 /** Every row for one GVP number, newest first. */
-export async function statusHistory(db: Db, number: number): Promise<VolcanoStatusRow[]> {
+export async function statusHistory(db: Db, number: number): Promise<TimedStatusRow[]> {
   return db
-    .select()
+    .select(timed)
     .from(volcanoStatus)
     .where(eq(volcanoStatus.number, number))
     .orderBy(desc(volcanoStatus.observedAt), desc(volcanoStatus.id));

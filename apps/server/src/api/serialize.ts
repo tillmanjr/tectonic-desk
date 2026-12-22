@@ -27,8 +27,8 @@ import type {
   SpaceSampleRow,
   SpaceScalesRow,
   VolcanoReportRow,
-  VolcanoStatusRow,
 } from "../db/schema.js";
+import type { TimedStatusRow } from "../repositories/volcano-status.js";
 import type { EventsFilter } from "./schemas.js";
 
 export const iso = (d: Date): string => d.toISOString();
@@ -139,7 +139,7 @@ export function toApiEventDetail(
   };
 }
 
-export function toApiVolcanoStatus(r: VolcanoStatusRow): ApiVolcanoStatus {
+export function toApiVolcanoStatus(r: TimedStatusRow): ApiVolcanoStatus {
   return {
     id: r.id,
     source: r.source,
@@ -152,6 +152,7 @@ export function toApiVolcanoStatus(r: VolcanoStatusRow): ApiVolcanoStatus {
     synopsis: r.synopsis,
     url: r.url,
     observedAt: iso(r.observedAt),
+    levelSince: iso(r.levelSince),
   };
 }
 
