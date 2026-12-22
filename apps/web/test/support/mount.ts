@@ -44,6 +44,7 @@ import { createRegionDraft, type RegionDraft } from "../../src/lib/region-draft.
 import { DEFAULT_CENTRE } from "../../src/lib/centre.js";
 import type { Section } from "../../src/lib/section.js";
 import { createSettings, type SettingsStore } from "../../src/lib/settings.js";
+import { createSummaryFold, SUMMARY, type SummaryFold } from "../../src/lib/summary-fold.js";
 import { createSpaceStore, type SpaceRange, type SpaceStore } from "../../src/lib/space.js";
 import { createStatusPoll, type StatusPoll } from "../../src/lib/status.js";
 import { createTheme, type Theme } from "../../src/lib/theme.js";
@@ -66,6 +67,7 @@ export interface Context {
   selectVolcano: Mock<(number: number | null) => void>;
   setVolcanoFilter: Mock<(f: VolcanoFilter) => void>;
   settings: SettingsStore;
+  summary: SummaryFold;
   marks: MarksStore;
   pins: PinsStore;
   myRegions: MyRegionsStore;
@@ -144,6 +146,7 @@ export async function makeContext(
   }
   const overlay = ref<{ group: string; mode: MarksMode } | null>(null);
   const centre = ref(DEFAULT_CENTRE);
+  const settings = createSettings(null);
   return {
     api,
     catalog,
@@ -155,7 +158,8 @@ export async function makeContext(
     volcanoes,
     selectVolcano: vi.fn(),
     setVolcanoFilter: vi.fn(),
-    settings: createSettings(null),
+    settings,
+    summary: createSummaryFold(settings, clock, () => false),
     marks: createMarks(null),
     pins: createPins(null, () => now),
     myRegions: createMyRegions(null),
@@ -220,6 +224,7 @@ export function mountWith(
       provide(AURORA, ctx.aurora);
       provide(SET_SPACE_RANGE, ctx.setSpaceRange);
       provide(ZONE, ctx.zone);
+      provide(SUMMARY, ctx.summary);
       return () => h(component, props);
     },
   });

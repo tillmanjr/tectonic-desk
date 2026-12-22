@@ -18,6 +18,8 @@ export interface Settings {
   theaterDetails: boolean;
   /** Whether the header's page, region, Marks and Field manual buttons read in words or show icons. */
   headerButtons: HeaderButtons;
+  /** When the reader hid the tiles and card bands; null while they show (summary fold design). */
+  summaryHiddenAt: string | null;
   /** Settings → Labs: experimental features, each off until the reader turns it on. */
   labs: { customRegions: boolean };
 }
@@ -35,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoZoom: true,
   theaterDetails: true,
   headerButtons: "words",
+  summaryHiddenAt: null,
   labs: { customRegions: false },
 };
 const OPENS: readonly GlossaryOpen[] = ["dblclick", "click", "off"];
@@ -79,6 +82,10 @@ export function parseSettings(raw: string | null): Settings {
         ? root.theaterDetails
         : DEFAULT_SETTINGS.theaterDetails,
     headerButtons: root.headerButtons === "icons" ? "icons" : DEFAULT_SETTINGS.headerButtons,
+    summaryHiddenAt:
+      typeof root.summaryHiddenAt === "string" && !Number.isNaN(Date.parse(root.summaryHiddenAt))
+        ? root.summaryHiddenAt
+        : DEFAULT_SETTINGS.summaryHiddenAt,
     labs: { customRegions: labs.customRegions === true },
   };
 }

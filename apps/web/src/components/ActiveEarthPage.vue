@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SummaryBar from "./SummaryBar.vue";
 import CatalogTable from "./CatalogTable.vue";
 import CombinedMap from "./CombinedMap.vue";
 import DepthChart from "./DepthChart.vue";
@@ -15,10 +16,14 @@ import VolcanoFilterBar from "./VolcanoFilterBar.vue";
 import VolcanoTable from "./VolcanoTable.vue";
 import VolcanoTiles from "./VolcanoTiles.vue";
 import { SETTINGS, useInjected, VOLCANOES } from "../lib/keys.js";
+import { SUMMARY, useQuakeSummary, useVolcanoSummary } from "../lib/summary-fold.js";
 
 /** Earthquakes and volcanoes together: both summaries, both card rows, both refine bars, one map, both analyses. */
 const store = useInjected(VOLCANOES);
 const settings = useInjected(SETTINGS);
+const fold = useInjected(SUMMARY);
+const quakes = useQuakeSummary();
+const volcanoes = useVolcanoSummary();
 </script>
 
 <template>
@@ -26,10 +31,16 @@ const settings = useInjected(SETTINGS);
     <span>{{ store.error.value }}</span>
     <button type="button" @click="store.load()">Retry</button>
   </div>
-  <StatsStrip />
-  <VolcanoTiles />
-  <MajorEvents :rows="settings.current.value.cardRows.combined" />
-  <VolcanoCards :rows="settings.current.value.cardRows.combined" />
+  <SummaryBar
+    :line="[...quakes.line.value, ...volcanoes.line.value]"
+    :arrivals="[...quakes.arrivals.value, ...volcanoes.arrivals.value]"
+  />
+  <template v-if="!fold.hidden.value">
+    <StatsStrip />
+    <VolcanoTiles />
+    <MajorEvents :rows="settings.current.value.cardRows.combined" />
+    <VolcanoCards :rows="settings.current.value.cardRows.combined" />
+  </template>
   <FilterBar />
   <VolcanoFilterBar />
   <CombinedMap />

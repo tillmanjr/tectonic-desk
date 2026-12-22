@@ -56,10 +56,11 @@ describe("settings", () => {
       autoZoom: false,
       theaterDetails: false,
       headerButtons: "icons",
+      summaryHiddenAt: "2026-12-22T01:00:00.000Z",
       labs: { customRegions: true },
     });
     expect(store.get(SETTINGS_KEY)).toBe(
-      '{"cardRows":{"alone":2,"combined":2},"diveMarks":false,"beachball":"bowl","glossaryUnderlines":false,"glossaryOpen":"off","autoZoom":false,"theaterDetails":false,"headerButtons":"icons","labs":{"customRegions":true}}',
+      '{"cardRows":{"alone":2,"combined":2},"diveMarks":false,"beachball":"bowl","glossaryUnderlines":false,"glossaryOpen":"off","autoZoom":false,"theaterDetails":false,"headerButtons":"icons","summaryHiddenAt":"2026-12-22T01:00:00.000Z","labs":{"customRegions":true}}',
     );
     const broken = {
       getItem: vi.fn(() => {
