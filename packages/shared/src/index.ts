@@ -187,8 +187,19 @@ export interface VolcanoStatus {
   observedAt: Date;
 }
 
+/**
+ * A volcano, or an observatory's range-wide bulletin: HANS lists those (CVO's "Cascade Range",
+ * AVO's "Alaskan Volcanoes") beside volcanoes, without a GVP number. Bulletins are counted nowhere.
+ */
+export type VolcanoStatusKind = "volcano" | "bulletin";
+
+/** A USGS entry without a GVP number is a bulletin; GeoNet entries are always volcanoes. */
+export const statusKind = (s: Pick<VolcanoStatus, "source" | "number">): VolcanoStatusKind =>
+  s.source === "usgs" && s.number === null ? "bulletin" : "volcano";
+
 export interface StoredVolcanoStatus extends VolcanoStatus {
   id: number;
+  kind: VolcanoStatusKind;
   /**
    * When this row's unbroken run at its level and colour began: the observedAt of the run's
    * first row. Equal to observedAt for a row that changed the level; earlier for a reissued notice.

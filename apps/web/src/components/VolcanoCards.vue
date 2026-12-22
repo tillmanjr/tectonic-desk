@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import CardGrid from "./CardGrid.vue";
-import { ago, fmtStamp } from "../lib/format.js";
+import { ago, dateIn, fmtStamp } from "../lib/format.js";
 import { CLOCK, SELECT_VOLCANO, useInjected, VOLCANOES, ZONE } from "../lib/keys.js";
-import { aviationColor, isElevated, statusLabel } from "../lib/volcanoes.js";
+import { aviationColor, bulletinName, isElevated, statusLabel } from "../lib/volcanoes.js";
 
 /** Rows of cards before the "more" control; null shows them all. */
 const props = withDefaults(defineProps<{ rows?: number | null }>(), { rows: null });
@@ -57,4 +57,11 @@ const selectVolcano = useInjected(SELECT_VOLCANO);
       </span>
     </button>
   </CardGrid>
+  <p v-if="store.bulletins.value.length > 0" class="bulletins">
+    Range bulletins:
+    <span v-for="b in store.bulletins.value" :key="`${b.source}:${b.key}`" class="bulletin">
+      {{ bulletinName(b) }} · {{ statusLabel(b) }} · {{ dateIn(b.noticeAt ?? b.observedAt, zone) }}
+      <a v-if="b.url !== null" :href="b.url" target="_blank" rel="noopener">notice</a>
+    </span>
+  </p>
 </template>

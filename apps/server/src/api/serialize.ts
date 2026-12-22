@@ -20,6 +20,7 @@ import type {
   StoredEvent,
   StoredMechanism,
 } from "@tectonic/shared";
+import { statusKind } from "@tectonic/shared";
 import type {
   IngestRunRow,
   SpaceAlertRow,
@@ -153,6 +154,7 @@ export function toApiVolcanoStatus(r: TimedStatusRow): ApiVolcanoStatus {
     url: r.url,
     observedAt: iso(r.observedAt),
     levelSince: iso(r.levelSince),
+    kind: statusKind(r),
   };
 }
 
