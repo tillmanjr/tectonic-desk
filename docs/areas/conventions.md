@@ -18,7 +18,7 @@ covers:
 - `quake/` is the frozen prototype. Never modify it. Its `CLAUDE.md` holds the verified focal-mechanism conventions and USGS endpoint notes; consult it, do not edit it.
 - pnpm workspace: `apps/server` (Fastify, Drizzle, Postgres, USGS ingest, API), `apps/web` (Vue 3 + Vite), `packages/shared` (domain and API types, mechanism math, no third-party runtime deps).
 - Living area specs are in `docs/areas/`. Each feature's dated design is in `docs/superpowers/specs`; the old implementation plans in `docs/superpowers/plans` are historical (D-014).
-- TypeScript strict, ESM, NodeNext. Imports of local files use the `.js` extension.
+- TypeScript strict, ESM, NodeNext. Imports of local files use the `.js` extension. Root `scripts/` are plain JS run by Node; a script the server tests import keeps its types in a hand-written `.d.ts` beside it (`scripts/feeds-branch.d.ts`), which ESLint ignores because no TS project holds it.
 - Repositories are plain functions taking a `Db` first. No classes, no singletons. `Db` accepts both the pool handle and a transaction.
 - Coverage thresholds are 100% on `apps/server/src`, `packages/shared/src` and `apps/web/src`. Add a test rather than lowering them. Entry points (`index.ts`, `*-cli.ts`, `main.ts`) are excluded. The server integration suites run on a Testcontainers Postgres: without Docker they skip on a developer machine, but in CI (`CI=true`) `dockerAvailable` retries and then throws, because skipped suites only surface as a coverage failure.
 - Ports are the project block 4710–4713: Vite 4710 (`strictPort`), API 4711, Postgres on the host 4712, the local `prod` profile stack 4713. Inside containers the defaults stay (Postgres 5432, server 3000, nginx 80). See D-016.
