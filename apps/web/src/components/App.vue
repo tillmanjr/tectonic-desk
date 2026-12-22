@@ -8,6 +8,8 @@ import HelpMenu from "./HelpMenu.vue";
 import ManualPage from "./ManualPage.vue";
 import MarksOverlay from "./MarksOverlay.vue";
 import PageSkeleton from "./PageSkeleton.vue";
+import HeaderIcon from "./HeaderIcon.vue";
+import ManualButton from "./ManualButton.vue";
 import PageSwitch from "./PageSwitch.vue";
 import RegionForm from "./RegionForm.vue";
 import RegionTabs from "./RegionTabs.vue";
@@ -558,6 +560,9 @@ watch(routeSpaceKey, () => {
 watch(theme.resolved, () => {
   clearBeachballCache();
 });
+/** Settings → Header buttons → Icons (docs/superpowers/specs/2026-12-22-compact-header-design.md). */
+const headerIcons = computed(() => settings.current.value.headerButtons === "icons");
+const markCount = computed(() => marks.marks.value.length);
 const headerEl = ref<HTMLElement | null>(null);
 const titleEl = ref<HTMLElement | null>(null);
 const pagesEl = ref<HTMLElement | null>(null);
@@ -602,38 +607,50 @@ onUnmounted(() => {
     <div class="topbar">
       <!-- Title, page picker and region tabs flow; Help and Settings are pinned top right. The page
            picker sits beside Help; the tabs go before it when all fits one line, else on their own. -->
-      <header ref="headerEl" :class="{ oneline }">
+      <header ref="headerEl" :class="{ oneline, icons: headerIcons }">
         <div ref="titleEl" class="hdr-left">
           <h1>Tectonic Desk<small>Earthquakes · volcanoes · space weather</small></h1>
         </div>
         <nav ref="pagesEl" class="tools pagesgrp" aria-label="Pages">
           <div class="grp">
             <PageSwitch :page="inManual ? null : page" @pick="pickPage" />
-            <nav class="pages manualnav" aria-label="Field manual">
+            <!-- In icons the Field manual sits against Help, after Marks. -->
+            <ManualButton
+              v-if="!headerIcons"
+              :current="inManual"
+              :icons="false"
+              @open="manual.show()"
+            />
+            <nav class="pages marksnav" :aria-label="MARK_TERMS.title">
               <button
-                v-hint="'Every deep dive, a chapter to each part of the desk, with the quick tours'"
-                type="button"
-                data-tour="manual"
-                :aria-current="inManual ? 'page' : undefined"
-                @click="manual.show()"
-              >
-                Field manual
-              </button>
-            </nav>
-            <nav class="pages" :aria-label="MARK_TERMS.title">
-              <button
-                v-hint="`Your marked ${MARK_TERMS.things}, over the current page`"
+                v-hint="
+                  headerIcons
+                    ? `${MARK_TERMS.noun} · your marked ${MARK_TERMS.things}, over the current page`
+                    : `Your marked ${MARK_TERMS.things}, over the current page`
+                "
                 type="button"
                 class="marks-btn"
                 data-tour="marks"
                 aria-haspopup="dialog"
+                :aria-label="
+                  headerIcons
+                    ? `${MARK_TERMS.noun}${markCount > 0 ? ` · ${String(markCount)}` : ''}`
+                    : undefined
+                "
                 :aria-current="overlay !== null ? 'page' : undefined"
                 @click="nav.open()"
               >
-                {{ MARK_TERMS.noun
-                }}{{ marks.marks.value.length > 0 ? ` · ${String(marks.marks.value.length)}` : "" }}
+                <template v-if="headerIcons">
+                  <HeaderIcon name="marks" /><span v-if="markCount > 0" class="hcount">{{
+                    markCount
+                  }}</span>
+                </template>
+                <template v-else>
+                  {{ MARK_TERMS.noun }}{{ markCount > 0 ? ` · ${String(markCount)}` : "" }}
+                </template>
               </button>
             </nav>
+            <ManualButton v-if="headerIcons" :current="inManual" icons @open="manual.show()" />
           </div>
         </nav>
         <nav ref="regionsEl" class="tools regionsgrp" aria-label="Regions">
