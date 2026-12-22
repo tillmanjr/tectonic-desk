@@ -16,7 +16,7 @@ Suggested order: 2's first step (does GVP still accept a home Chrome?), then 1, 
 
 ## 1. The weekly report never says how old it is
 
-- **Wrong:** `listReports` returns the newest weeks held, not weeks relative to now (`apps/server/src/repositories/volcano-reports.ts:38-43`), and the tile says "entries in the latest weekly report" with no date (`apps/web/src/components/VolcanoTiles.vue:32`). A stale week reads as current.
+- **Wrong:** `listReports` returns the newest weeks held, not weeks relative to now (`apps/server/src/repositories/volcano-reports.ts`, lines 38–43), and the tile says "entries in the latest weekly report" with no date (`apps/web/src/components/VolcanoTiles.vue`, line 32). A stale week reads as current.
 - **Seen:** production on 2026-12-21. `GET /api/volcanoes/reports` holds one week only, 2026-10-15 (the report for 8 to 14 October, 27 entries). `GET /api/runs?kind=volcano_reports` shows no successful run since 2026-11-25 03:08 UTC. Before that, runs succeeded from the mirror, which still held the same October report. The site has never shown a later week.
 - **Scenarios:**
   - Given the newest week held is 8 to 14 October and today is 21 December, when the volcano tile shows, then it names the week ("Report for 8–14 October 2026") and says it is out of date.
@@ -26,7 +26,7 @@ Suggested order: 2's first step (does GVP still accept a home Chrome?), then 1, 
 
 ## 2. The mirror stopped
 
-- **Wrong:** the mirror runs only by hand (`docs/operations.md:15`, D-002), and the `feeds` branch it pushes to is gone from GitHub, so `WEEKLY_REPORT_MIRROR_URL` (`apps/server/src/volcano/client.ts:17-18`) answers 404. The script's `git fetch origin feeds` fails without the branch.
+- **Wrong:** the mirror runs only by hand (`docs/operations.md`, line 15, D-002), and the `feeds` branch it pushes to is gone from GitHub, so `WEEKLY_REPORT_MIRROR_URL` (`apps/server/src/volcano/client.ts`, lines 17–18) answers 404. The script's `git fetch origin feeds` fails without the branch.
 - **Seen:** every `volcano_reports` run since 2026-11-25 fails with "https://volcano.si.edu/news/WeeklyVolcanoRSS.xml answered 403; mirror: …/feeds/WeeklyVolcanoRSS.xml answered 404" (115 such runs in the ledger on 2026-12-21). The last refresh from home was 2026-10-22.
 - **First step:** `pnpm feeds:mirror --no-push` from the dev PC, to learn whether GVP still accepts a home Chrome. If it refuses that too, stop and tell the author: the article changes, and so does this item.
 - **Fix:**
@@ -40,9 +40,9 @@ Suggested order: 2's first step (does GVP still accept a home Chrome?), then 1, 
 
 ## 3. A reissued notice counts as a change
 
-- **Wrong:** `recordStatuses` inserts a row when the level, the colour _or the notice time_ differs (`apps/server/src/repositories/volcano-status.ts:21-38`), and `statusChanges` counts every row after the first (`:41-57`). A new notice at the same level counts as one of the tile's "agency level or colour changes in 7 days" (`VolcanoTiles.vue:37`).
+- **Wrong:** `recordStatuses` inserts a row when the level, the colour _or the notice time_ differs (`apps/server/src/repositories/volcano-status.ts`, lines 21–38), and `statusChanges` counts every row after the first (`:41-57`). A new notice at the same level counts as one of the tile's "agency level or colour changes in 7 days" (`VolcanoTiles.vue:37`).
 - **Seen:** production on 2026-12-21. Of the 10 changes in 7 days, 7 are Kīlauea at ADVISORY/YELLOW throughout: HVO's daily notices during the pause before episode 59.
-- **Fix:** keep the notice rows (they carry the synopsis history the panel shows), but count a row as a change only when its level or colour differs from the row before it for that volcano. Check the panel's record list still reads right (`apps/web/src/lib/deep/volcano.ts:42` calls it "every level or colour this site has recorded").
+- **Fix:** keep the notice rows (they carry the synopsis history the panel shows), but count a row as a change only when its level or colour differs from the row before it for that volcano. Check the panel's record list still reads right (`apps/web/src/lib/deep/volcano.ts`, line 42 calls it "every level or colour this site has recorded").
 - **Scenarios:**
   - Given Kīlauea gets a new HVO notice, still ADVISORY/YELLOW, when the 7-day tile counts, then Kīlauea adds no change, and its synopsis is the new notice's.
   - Given Great Sitkin goes from ADVISORY/YELLOW to WATCH/ORANGE, when the tile counts, then it counts one change.
