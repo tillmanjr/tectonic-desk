@@ -56,14 +56,47 @@ describe.skipIf(!docker)("volcano repositories and jobs", () => {
       level: "WARNING",
       color: "RED",
     });
-    expect(await statusChanges(t.db, t2)).toHaveLength(2);
-    expect(await statusChanges(t.db, t0)).toHaveLength(2);
+    // The reissued White Island notice is kept but is not a change (backlog 2026-12-21, item 3).
+    expect((await statusChanges(t.db, t2)).map((r) => r.key)).toEqual(["311120"]);
+    expect(await statusChanges(t.db, t0)).toHaveLength(1);
     expect(await statusChanges(t.db, new Date("2026-10-18T00:00:00Z"))).toHaveLength(0);
     const history = await statusHistory(t.db, 311120);
     expect(history.map((r) => r.level)).toEqual(["WARNING", "WATCH"]);
     expect(await statusHistory(t.db, 1)).toEqual([]);
   });
 
+  it("counts a change only when the level or colour differs from the row before (item 3)", async () => {
+    const [kilauea] = parseHans(hansMonitored, hansElevated, t0).filter((s) => s.key === "332010");
+    if (kilauea === undefined) throw new Error("fixture lacks Kilauea");
+    const at = (iso: string) => new Date(iso);
+    const reissue = (n: number) => ({
+      ...kilauea,
+      level: "ADVISORY",
+      color: "YELLOW",
+      synopsis: `HVO notice ${String(n)}`,
+      noticeAt: at(`2026-12-1${String(n)}T18:00:00Z`),
+      observedAt: at(`2026-12-1${String(n)}T18:05:00Z`),
+    });
+    // A volcano's first row is a baseline, not a change.
+    await recordStatuses(t.db, [reissue(1)]);
+    expect(await statusChanges(t.db, at("2026-12-01T00:00:00Z"))).toEqual([]);
+    // New notices at the same level are kept, and the newest synopsis is current, but none is a change.
+    for (const n of [2, 3, 4]) await recordStatuses(t.db, [reissue(n)]);
+    expect(await statusHistory(t.db, 332010)).toHaveLength(4);
+    const latest = (await latestStatuses(t.db)).find((r) => r.key === "332010");
+    expect(latest?.synopsis).toBe("HVO notice 4");
+    expect(await statusChanges(t.db, at("2026-12-01T00:00:00Z"))).toEqual([]);
+    // A move to WATCH/ORANGE counts once; a notice reissued at WATCH after it does not.
+    await recordStatuses(t.db, [{ ...reissue(5), level: "WATCH", color: "ORANGE" }]);
+    await recordStatuses(t.db, [{ ...reissue(6), level: "WATCH", color: "ORANGE" }]);
+    const changes = await statusChanges(t.db, at("2026-12-01T00:00:00Z"));
+    expect(changes.map((r) => [r.level, r.color, r.synopsis])).toEqual([
+      ["WATCH", "ORANGE", "HVO notice 5"],
+    ]);
+    // A colour change alone is a change too.
+    await recordStatuses(t.db, [{ ...reissue(7), level: "WATCH", color: "RED" }]);
+    expect(await statusChanges(t.db, at("2026-12-17T00:00:00Z"))).toHaveLength(1);
+  });
   it("upserts weekly report entries by volcano and week and lists the latest weeks", async () => {
     expect(await listReports(t.db, 4)).toEqual([]);
     const entries = parseWeeklyReport(weeklyRss, t0);

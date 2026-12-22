@@ -29,7 +29,10 @@ const { summary } = store;
       <template v-if="summary.newThisWeek !== null">
         <div class="k">New activity</div>
         <div class="v num">{{ summary.newThisWeek }}</div>
-        <div class="s">entries in the latest weekly report</div>
+        <div class="s whole">entries in the report for {{ summary.reportWeek }}</div>
+        <div v-if="summary.reportStale" class="s stale">
+          out of date: no newer report has reached this site
+        </div>
       </template>
       <template v-else>
         <div class="k">Status changes</div>
