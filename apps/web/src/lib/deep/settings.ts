@@ -36,6 +36,13 @@ export const SETTINGS_DIVE: Tour = {
       enter: openSettings,
     },
     {
+      id: "header",
+      title: "Header buttons",
+      body: "Words labels the header's buttons as they have always been. Icons gives each page, region, Marks and the Field manual a small glyph instead and moves its name into its hint (rest the pointer on it, or hold a finger on it), which leaves the header narrow enough for one line on most screens; your own regions keep a three-letter short name beside theirs. The choice is kept in this browser.",
+      targets: ["settings.header"],
+      enter: openSettings,
+    },
+    {
       id: "beachball",
       title: "Beachball",
       body: "Flat draws the event panel's mechanism as the usual lower-hemisphere, equal-area plot. Bowl shades it as the inside of the focal sphere, so it reads as looking down into it rather than at a dome: it opens tilted 30°, settles to the plan view, and a slider under it tilts it again. Only the panel changes; the map's beachballs, the cards and the mark thumbnails stay flat. The choice is kept in this browser.",

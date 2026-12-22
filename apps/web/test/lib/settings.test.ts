@@ -55,10 +55,11 @@ describe("settings", () => {
       glossaryOpen: "off",
       autoZoom: false,
       theaterDetails: false,
+      headerButtons: "icons",
       labs: { customRegions: true },
     });
     expect(store.get(SETTINGS_KEY)).toBe(
-      '{"cardRows":{"alone":2,"combined":2},"diveMarks":false,"beachball":"bowl","glossaryUnderlines":false,"glossaryOpen":"off","autoZoom":false,"theaterDetails":false,"labs":{"customRegions":true}}',
+      '{"cardRows":{"alone":2,"combined":2},"diveMarks":false,"beachball":"bowl","glossaryUnderlines":false,"glossaryOpen":"off","autoZoom":false,"theaterDetails":false,"headerButtons":"icons","labs":{"customRegions":true}}',
     );
     const broken = {
       getItem: vi.fn(() => {

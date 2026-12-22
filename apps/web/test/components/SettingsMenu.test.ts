@@ -15,6 +15,7 @@ describe("SettingsMenu", () => {
     expect(rows.map((r) => r.find(".slabel").text())).toEqual([
       "Times",
       "Theme",
+      "Header buttons",
       "Beachball",
       "Auto-zoom event",
       "Theater mode event details",
@@ -28,7 +29,17 @@ describe("SettingsMenu", () => {
     expect(rows[1]?.find("button").text()).toBe("Theme: auto");
     await rows[1]?.find("button").trigger("click");
     expect(ctx.theme.mode.value).toBe("light");
-    const ball = rows[2]?.find("button");
+    // Header buttons: words by default; Icons and back again.
+    const forms = rows[2]?.findAll("button") ?? [];
+    expect(forms.map((b) => [b.text(), b.attributes("aria-pressed")])).toEqual([
+      ["Words", "true"],
+      ["Icons", "false"],
+    ]);
+    await forms[1]?.trigger("click");
+    expect(ctx.settings.current.value.headerButtons).toBe("icons");
+    await forms[0]?.trigger("click");
+    expect(ctx.settings.current.value.headerButtons).toBe("words");
+    const ball = rows[3]?.find("button");
     expect(ball?.text()).toBe("Flat");
     expect(ball?.attributes("aria-pressed")).toBe("false");
     await ball?.trigger("click");
@@ -36,7 +47,7 @@ describe("SettingsMenu", () => {
     expect(ball?.text()).toBe("Bowl");
     await ball?.trigger("click");
     expect(ctx.settings.current.value.beachball).toBe("flat");
-    const zoom = rows[3]?.find("button");
+    const zoom = rows[4]?.find("button");
     expect(zoom?.text()).toBe("On");
     expect(zoom?.attributes("aria-pressed")).toBe("true");
     await zoom?.trigger("click");
@@ -44,7 +55,7 @@ describe("SettingsMenu", () => {
     expect(zoom?.text()).toBe("Off");
     await zoom?.trigger("click");
     expect(ctx.settings.current.value.autoZoom).toBe(true);
-    const theater = rows[4]?.find("button");
+    const theater = rows[5]?.find("button");
     expect(theater?.text()).toBe("On");
     expect(theater?.attributes("aria-pressed")).toBe("true");
     await theater?.trigger("click");
@@ -52,7 +63,7 @@ describe("SettingsMenu", () => {
     expect(theater?.text()).toBe("Off");
     await theater?.trigger("click");
     expect(ctx.settings.current.value.theaterDetails).toBe(true);
-    const marks = rows[5]?.find("button");
+    const marks = rows[6]?.find("button");
     expect(marks?.text()).toBe("On");
     expect(marks?.attributes("aria-pressed")).toBe("true");
     await marks?.trigger("click");
@@ -60,14 +71,14 @@ describe("SettingsMenu", () => {
     expect(marks?.text()).toBe("Off");
     await marks?.trigger("click");
     expect(ctx.settings.current.value.diveMarks).toBe(true);
-    const under = rows[6]?.find("button");
+    const under = rows[7]?.find("button");
     expect(under?.text()).toBe("On");
     await under?.trigger("click");
     expect(ctx.settings.current.value.glossaryUnderlines).toBe(false);
     expect(under?.text()).toBe("Off");
     await under?.trigger("click");
     expect(ctx.settings.current.value.glossaryUnderlines).toBe(true);
-    const opens = rows[7]?.findAll("button") ?? [];
+    const opens = rows[8]?.findAll("button") ?? [];
     expect(opens.map((b) => b.text())).toEqual(["Double click", "Click", "Off"]);
     expect(opens.map((b) => b.attributes("aria-pressed"))).toEqual(["true", "false", "false"]);
     await opens[2]?.trigger("click");

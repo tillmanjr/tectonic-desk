@@ -5,9 +5,10 @@ import type { Zone } from "../lib/format.js";
 import type { GlossaryOpen } from "../lib/glossary.js";
 import { vHint } from "../lib/hint.js";
 import { SETTINGS, useInjected } from "../lib/keys.js";
+import type { HeaderButtons } from "../lib/settings.js";
 
 /**
- * The header's settings menu: the time zone, the theme, the panel's beachball, auto-zoom to a
+ * The header's settings menu: the time zone, the theme, the header buttons' form, the panel's beachball, auto-zoom to a
  * selected event, its panel in theater mode, the ◆ deep dive marks, the glossary's underlines and trigger, and Labs, behind one button. The menu stays in the page while closed (v-show) so a tour can flip
  * its switches by name and give them back at the end.
  */
@@ -40,6 +41,17 @@ const OPENS: readonly { id: GlossaryOpen; label: string; hint: string }[] = [
   { id: "click", label: "Click", hint: "A click on a term opens its entry" },
   { id: "off", label: "Off", hint: "Terms show their hint only" },
 ];
+const HEADER_FORMS: readonly { id: HeaderButtons; label: string; hint: string }[] = [
+  { id: "words", label: "Words", hint: "The header's buttons read in words" },
+  {
+    id: "icons",
+    label: "Icons",
+    hint: "Icons for the pages, regions, Marks and the Field manual, their names in the hints: a narrower header",
+  },
+];
+function pickHeader(form: HeaderButtons): void {
+  settings.set({ ...settings.current.value, headerButtons: form });
+}
 function pickOpen(mode: GlossaryOpen): void {
   settings.set({ ...settings.current.value, glossaryOpen: mode });
 }
@@ -110,6 +122,21 @@ onUnmounted(() => {
       <div class="srow">
         <span class="slabel">Theme</span>
         <ThemeToggle />
+      </div>
+      <div class="srow">
+        <span class="slabel">Header buttons</span>
+        <span class="sseg" role="group" aria-label="Header buttons" data-tour="settings.header">
+          <button
+            v-for="o in HEADER_FORMS"
+            :key="o.id"
+            v-hint="o.hint"
+            type="button"
+            :aria-pressed="settings.current.value.headerButtons === o.id"
+            @click="pickHeader(o.id)"
+          >
+            {{ o.label }}
+          </button>
+        </span>
       </div>
       <div class="srow">
         <span class="slabel">Beachball</span>
