@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   aviationColor,
+  bulletinName,
   createVolcanoStore,
   distanceKm,
   EMPTY_VOLCANO_FILTER,
@@ -134,6 +135,17 @@ describe("classification", () => {
     ).toMatchObject({ date: new Date("1980-05-01T00:00:00Z"), precision: "month" });
     expect(eruptionAnchor([eruption({ startYear: -6190, continuing: false })])).toBeNull();
     expect(eruptionAnchor([])).toBeNull();
+  });
+});
+
+describe("bulletinName", () => {
+  it("names the observatory from the notice id, or falls back to the entry's name", () => {
+    const cvo = status({
+      name: "Cascade Range",
+      url: "https://volcanoes.usgs.gov/hans-public/notice/DOI-USGS-CVO-2026-12-18T16:44:49+00:00",
+    });
+    expect(bulletinName(cvo)).toBe("Cascade Range · CVO update");
+    expect(bulletinName({ ...cvo, url: null })).toBe("Cascade Range");
   });
 });
 

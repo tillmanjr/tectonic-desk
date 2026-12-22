@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { toApiVolcanoStatus } from "../../src/api/serialize.js";
 import { getRun } from "../../src/repositories/ingest-runs.js";
 import { syncVolcanoReports, syncVolcanoStatus } from "../../src/ingest/volcanoes.js";
 import { listReports, reportsFor, upsertReports } from "../../src/repositories/volcano-reports.js";
@@ -138,6 +139,21 @@ describe.skipIf(!docker)("volcano repositories and jobs", () => {
     // A change is the start of its own run.
     const changes = await statusChanges(t.db, at("2026-12-01T00:00:00Z"));
     expect(changes.every((r) => r.levelSince.getTime() === r.observedAt.getTime())).toBe(true);
+  });
+  it("keeps an observatory's range-wide bulletin out of status changes (item 5)", async () => {
+    const [avo] = parseHans(hansMonitored, hansElevated, t0).filter((s) => s.number === null);
+    if (avo === undefined) throw new Error("fixture lacks the AVO bulletin");
+    expect(avo).toMatchObject({ source: "usgs", key: "avo", name: "Alaskan Volcanoes" });
+    await recordStatuses(t.db, [avo]);
+    await recordStatuses(t.db, [{ ...avo, level: "ADVISORY", color: "YELLOW", observedAt: t2 }]);
+    expect(await statusChanges(t.db, t0)).toEqual([]);
+    const latest = (await latestStatuses(t.db)).find((r) => r.key === "avo");
+    expect(latest && toApiVolcanoStatus(latest).kind).toBe("bulletin");
+    const [kilauea] = parseHans(hansMonitored, hansElevated, t0).filter((s) => s.key === "332010");
+    if (kilauea === undefined) throw new Error("fixture lacks Kilauea");
+    await recordStatuses(t.db, [kilauea]);
+    const k = (await latestStatuses(t.db)).find((r) => r.key === "332010");
+    expect(k && toApiVolcanoStatus(k).kind).toBe("volcano");
   });
   it("upserts weekly report entries by volcano and week and lists the latest weeks", async () => {
     expect(await listReports(t.db, 4)).toEqual([]);

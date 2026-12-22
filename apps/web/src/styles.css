@@ -336,6 +336,15 @@ a:focus-visible,
   color: var(--sev-yellow);
   white-space: normal;
 }
+/* Observatories' range-wide bulletins, under the volcano cards and apart from them. */
+.bulletins {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+.bulletins .bulletin + .bulletin::before {
+  content: " · ";
+}
 .major {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));

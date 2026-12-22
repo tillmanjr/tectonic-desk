@@ -167,6 +167,12 @@ export function statusRank(s: ApiVolcanoStatus): number {
   }
 }
 
+/** "Cascade Range · CVO update": a bulletin named with its observatory, read from the notice id. */
+export function bulletinName(s: ApiVolcanoStatus): string {
+  const obs = /DOI-USGS-([A-Z]+)-/.exec(s.url ?? "")?.[1];
+  return obs === undefined ? s.name : `${s.name} · ${obs} update`;
+}
+
 export const isElevated = (s: ApiVolcanoStatus): boolean => statusRank(s) > 0;
 
 const cap = (s: string): string => s.charAt(0) + s.slice(1).toLowerCase();
@@ -312,6 +318,8 @@ export interface VolcanoStore {
   eruptionsFor(number: number | null): Eruption[];
   continuing: ComputedRef<Set<number>>;
   statusesOf: ComputedRef<Map<number, ApiVolcanoStatus[]>>;
+  /** Observatories' range-wide bulletins (statusKind), listed apart and counted nowhere. */
+  bulletins: ComputedRef<ApiVolcanoStatus[]>;
   /** Volcanoes inside the region's bbox (all of them for the global view). */
   inRegion: ComputedRef<Volcano[]>;
   filtered: ComputedRef<Volcano[]>;
@@ -376,6 +384,7 @@ export function createVolcanoStore(api: ApiClient, now: () => Date): VolcanoStor
     }
     return m;
   });
+  const bulletins = computed(() => statuses.value.filter((s) => s.kind === "bulletin"));
   const rankOf = (number: number): number =>
     Math.max(0, ...(statusesOf.value.get(number) ?? []).map(statusRank));
 
@@ -400,7 +409,9 @@ export function createVolcanoStore(api: ApiClient, now: () => Date): VolcanoStor
 
   const US_ORDER = ["WARNING", "WATCH", "ADVISORY"];
   const summary = computed<VolcanoSummary>(() => {
-    const us = statuses.value.filter((s) => s.source === "usgs" && isElevated(s));
+    const us = statuses.value.filter(
+      (s) => s.source === "usgs" && s.kind === "volcano" && isElevated(s),
+    );
     const highest = US_ORDER.find((l) => us.some((s) => s.level === l)) ?? null;
     const geonet = statuses.value.filter((s) => s.source === "geonet" && isElevated(s)).length;
     const inView = new Set(inRegion.value.map((v) => v.number));
@@ -424,7 +435,10 @@ export function createVolcanoStore(api: ApiClient, now: () => Date): VolcanoStor
 
   const attention = computed<Attention[]>(() => {
     const seen = new Map<string, ApiVolcanoStatus>();
-    for (const s of [...statuses.value.filter(isElevated), ...changes.value]) {
+    const volcanoesOnly = [...statuses.value.filter(isElevated), ...changes.value].filter(
+      (s) => s.kind === "volcano",
+    );
+    for (const s of volcanoesOnly) {
       const key = `${s.source}:${s.key}`;
       const prev = seen.get(key);
       if (prev === undefined || prev.observedAt < s.observedAt) seen.set(key, s);
@@ -509,6 +523,7 @@ export function createVolcanoStore(api: ApiClient, now: () => Date): VolcanoStor
     eruptionsFor,
     continuing,
     statusesOf,
+    bulletins,
     inRegion,
     filtered,
     summary,

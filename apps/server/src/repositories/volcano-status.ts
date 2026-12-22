@@ -67,6 +67,8 @@ export async function statusChanges(db: Db, since: Date): Promise<TimedStatusRow
     .where(
       and(
         gte(volcanoStatus.observedAt, since),
+        // A range-wide bulletin (statusKind) is never a volcano's change.
+        sql`not (${volcanoStatus.source} = 'usgs' and ${volcanoStatus.number} is null)`,
         sql`exists (select 1 from (select p.level, p.color from ${volcanoStatus} p where p.source = ${volcanoStatus.source} and p.key = ${volcanoStatus.key} and (p.observed_at, p.id) < (${volcanoStatus.observedAt}, ${volcanoStatus.id}) order by p.observed_at desc, p.id desc limit 1) prev where prev.level is distinct from ${volcanoStatus.level} or prev.color is distinct from ${volcanoStatus.color})`,
       ),
     )
