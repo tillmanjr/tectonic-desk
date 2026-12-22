@@ -328,6 +328,14 @@ a:focus-visible,
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A date the reader must see whole wraps instead of losing its end to an ellipsis. */
+.stat .s.whole {
+  white-space: normal;
+}
+.stat .s.stale {
+  color: var(--sev-yellow);
+  white-space: normal;
+}
 .major {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));

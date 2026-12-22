@@ -12,6 +12,8 @@ import {
   isVolcanoFilterActive,
   lastEruptionText,
   parseVolcanoFilter,
+  reportIsStale,
+  reportWeekLabel,
   settingGroup,
   statusLabel,
   statusRank,
@@ -135,6 +137,17 @@ describe("classification", () => {
   });
 });
 
+describe("the weekly report's age", () => {
+  const week = "2026-10-15T00:00:00.000Z";
+  it("names the seven days before the publication date", () => {
+    expect(reportWeekLabel(week)).toBe("8–14 October 2026");
+  });
+  it("is stale only when more than 8 days past its publication date", () => {
+    expect(reportIsStale(week, new Date("2026-10-23T00:00:00Z"))).toBe(false);
+    expect(reportIsStale(week, new Date("2026-10-23T00:00:00.001Z"))).toBe(true);
+  });
+});
+
 describe("createVolcanoStore", () => {
   it("loads the files once, joins live state, and derives the view, summary and attention list", async () => {
     const api = fakeApi();
@@ -166,6 +179,8 @@ describe("createVolcanoStore", () => {
       continuingInView: 1,
       changes7d: 1,
       newThisWeek: 1,
+      reportWeek: "7–13 October 2026",
+      reportStale: false,
     });
     expect(store.attention.value.map((a) => [a.status.key, a.volcano?.name ?? null])).toEqual([
       ["332010", "Kilauea"],
@@ -221,6 +236,8 @@ describe("createVolcanoStore", () => {
       highestUs: null,
       geonetActive: 0,
       newThisWeek: null,
+      reportWeek: null,
+      reportStale: false,
     });
     expect(store.attention.value).toEqual([]);
     vi.mocked(api.volcanoStatus).mockRejectedValueOnce(new Error("status down"));

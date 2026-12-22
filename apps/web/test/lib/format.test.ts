@@ -5,6 +5,8 @@ import {
   offsetParts,
   offsetText,
   fmtClock,
+  fmtDay,
+  fmtDayRange,
   fmtCoord,
   fmtFloor,
   fmtInt,
@@ -104,5 +106,21 @@ describe("offsets", () => {
     expect(offsetText(d("2026-10-01T00:00Z"), d("2026-10-20T00:00Z"), "month")).toBe("< 1 mo");
     expect(offsetText(d("1857-01-01T00:00Z"), d("2026-10-10T00:00Z"), "year")).toBe("169 y");
     expect(offsetText(d("2026-01-01T00:00Z"), d("2026-10-10T00:00Z"), "year")).toBe("< 1 y");
+  });
+});
+
+describe("fmtDay and fmtDayRange", () => {
+  const d = (s: string) => new Date(s);
+  it("writes a UTC day as day, month name and year", () => {
+    expect(fmtDay("2026-10-17T23:30:00Z")).toBe("17 October 2026");
+  });
+  it("shares the month and year inside a range when it can", () => {
+    expect(fmtDayRange(d("2026-10-08T00:00Z"), d("2026-10-14T00:00Z"))).toBe("8–14 October 2026");
+    expect(fmtDayRange(d("2026-10-29T00:00Z"), d("2026-11-04T00:00Z"))).toBe(
+      "29 October – 4 November 2026",
+    );
+    expect(fmtDayRange(d("2026-12-29T00:00Z"), d("2027-01-04T00:00Z"))).toBe(
+      "29 December 2026 – 4 January 2027",
+    );
   });
 });

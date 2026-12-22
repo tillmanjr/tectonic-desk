@@ -4,25 +4,13 @@ covers:
   - scripts/weekly-report-mirror.js
   - apps/server/src/volcano/client.ts
   - apps/server/src/repositories/volcano-status.ts
-  - apps/server/src/repositories/volcano-reports.ts
-  - apps/web/src/components/VolcanoTiles.vue
 ---
 
 # Backlog from the Medium series: volcanoes (2026-12-21)
 
 Problems found while preparing article 3 of "Data for a Geologist's Desk" (`../tectonic-desk-writings`), checked against `main` at 979a275 and on production on 2026-12-21. The article waits for these fixes, then tells the lapse as history. Each item says what is wrong, how it was seen, where to look, scenarios to turn into failing tests, and what the article needs. Delete an item when it ships, and tell the writings repo; delete the file when all four have.
 
-Suggested order: 2's first step (does GVP still accept a home Chrome?), then 1, then the rest of 2, then 3 and 4.
-
-## 1. The weekly report never says how old it is
-
-- **Wrong:** `listReports` returns the newest weeks held, not weeks relative to now (`apps/server/src/repositories/volcano-reports.ts`, lines 38–43), and the tile says "entries in the latest weekly report" with no date (`apps/web/src/components/VolcanoTiles.vue`, line 32). A stale week reads as current.
-- **Seen:** production on 2026-12-21. `GET /api/volcanoes/reports` holds one week only, 2026-10-15 (the report for 8 to 14 October, 27 entries). `GET /api/runs?kind=volcano_reports` shows no successful run since 2026-11-25 03:08 UTC. Before that, runs succeeded from the mirror, which still held the same October report. The site has never shown a later week.
-- **Scenarios:**
-  - Given the newest week held is 8 to 14 October and today is 21 December, when the volcano tile shows, then it names the week ("Report for 8–14 October 2026") and says it is out of date.
-  - Given the newest week held is at most 8 days old, when the tile shows, then it names the week with no warning.
-  - Given every recent fetch failed, when the tile shows, then it still shows what is held, dated, and nothing claims it is current.
-- **Article:** beat 3 tells the lapse as it happened, and beat 4 can say the tile now dates the report.
+Item 1 (the weekly report says how old it is) shipped in `fix/volcano-report-age`. 2's first step was done on 2026-12-21: GVP still serves the feed to Chrome on the dev PC (23 items). Next: the rest of 2, then 3 and 4.
 
 ## 2. The mirror stopped
 
@@ -34,7 +22,7 @@ Suggested order: 2's first step (does GVP still accept a home Chrome?), then 1, 
   - The author's decision: a Windows scheduled task on the dev PC runs `pnpm feeds:mirror` every 6 hours. It may later move to the Mac mini (M2) or the Ubuntu NUC, so keep the script free of Windows-only assumptions (`CHROME_PATH` already covers the browser), and document the task in `docs/operations.md` with a note on doing the same with launchd or cron.
 - **Scenarios:**
   - Given GVP publishes the week's report on Wednesday or Thursday, when the scheduled mirror next runs, then the site shows the new week within one server poll (6 hours).
-  - Given the dev PC is off for a week, then the site keeps the old week and item 1 marks it out of date; nothing fails silently.
+  - Given the dev PC is off for a week, then the site keeps the old week and the tile marks it out of date; nothing fails silently.
   - Given the fix is in, then `feeds` exists on GitHub and the mirror URL answers 200.
 - **Article:** beat 3's refusal story is three steps: scripts are refused, a datacenter browser is refused (2026-10-23), so a home machine does it on a schedule. The email to gvp@si.edu (sent 2026-10-22 20:18 Pacific) is unanswered as of 2026-12-21.
 
