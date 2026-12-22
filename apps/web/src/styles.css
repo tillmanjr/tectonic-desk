@@ -226,8 +226,14 @@ header.oneline > .pagesgrp {
   order: 2;
   margin-left: 0;
 }
+/* At least 8 + 34 + 8 px tall, so the pills on the title's line centre where Help and Settings
+   are pinned (top: 8px) at every title size. */
 h1 {
   margin: 0;
+  min-height: 50px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   font-size: 28px;
   font-weight: 700;
   letter-spacing: 0.01em;
@@ -1467,6 +1473,47 @@ a {
 .pages button[aria-current="page"] {
   background: var(--ink);
   color: var(--panel);
+}
+/* Settings → Header buttons → Icons (docs/superpowers/specs/2026-12-22-compact-header-design.md):
+   a glyph per button, the word in its hint. The title never wraps; when all does not fit one line,
+   the region tabs take the second line (the `oneline` check, as with words). */
+header.icons h1,
+header.icons h1 small {
+  white-space: nowrap;
+}
+header.icons .pages button,
+header.icons .tabs button {
+  gap: 5px;
+  padding: 0 7px;
+}
+.hicon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hicon .solid {
+  fill: currentColor;
+  stroke: none;
+}
+.hicon .faint {
+  opacity: 0.55;
+}
+/* drawn on a solid shape in the button's own background (the Sun's limb on the C2 disk) */
+.hicon .knock {
+  stroke: var(--panel);
+  stroke-width: 1;
+}
+.pages button[aria-current="page"] .hicon .knock {
+  stroke: var(--ink);
+}
+header.icons .hcount,
+header.icons .tabs .short {
+  font: 500 11px var(--f-data);
 }
 .filters .fsel {
   display: flex;

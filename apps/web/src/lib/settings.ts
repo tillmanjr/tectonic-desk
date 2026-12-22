@@ -16,9 +16,13 @@ export interface Settings {
   autoZoom: boolean;
   /** Whether a selected event's or volcano's side panel shows over a map in theater mode. */
   theaterDetails: boolean;
+  /** Whether the header's page, region, Marks and Field manual buttons read in words or show icons. */
+  headerButtons: HeaderButtons;
   /** Settings → Labs: experimental features, each off until the reader turns it on. */
   labs: { customRegions: boolean };
 }
+
+export type HeaderButtons = "words" | "icons";
 
 export type BeachballView = "flat" | "bowl";
 
@@ -30,6 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
   glossaryOpen: "dblclick",
   autoZoom: true,
   theaterDetails: true,
+  headerButtons: "words",
   labs: { customRegions: false },
 };
 const OPENS: readonly GlossaryOpen[] = ["dblclick", "click", "off"];
@@ -73,6 +78,7 @@ export function parseSettings(raw: string | null): Settings {
       typeof root.theaterDetails === "boolean"
         ? root.theaterDetails
         : DEFAULT_SETTINGS.theaterDetails,
+    headerButtons: root.headerButtons === "icons" ? "icons" : DEFAULT_SETTINGS.headerButtons,
     labs: { customRegions: labs.customRegions === true },
   };
 }

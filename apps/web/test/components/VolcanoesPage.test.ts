@@ -2,14 +2,19 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PageSwitch from "../../src/components/PageSwitch.vue";
 import VolcanoesPage from "../../src/components/VolcanoesPage.vue";
+import { SETTINGS } from "../../src/lib/keys.js";
 import { resetMapCaches } from "../../src/lib/mapview.js";
+import { createSettings } from "../../src/lib/settings.js";
 import { stubCanvas } from "../support/canvas.js";
 import { makeContext, mountWith } from "../support/mount.js";
 import { stubWorld } from "../support/world.js";
 
 describe("PageSwitch", () => {
   it("marks the current page and emits picks", async () => {
-    const w = mount(PageSwitch, { props: { page: "volcanoes" } });
+    const w = mount(PageSwitch, {
+      props: { page: "volcanoes" },
+      global: { provide: { [SETTINGS]: createSettings(null) } },
+    });
     const buttons = w.findAll("button");
     expect(buttons.map((b) => b.text())).toEqual([
       "Active Earth",
