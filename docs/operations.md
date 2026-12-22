@@ -12,4 +12,10 @@ covers: [deploy/**, docker-compose.yml, .github/workflows/**]
 - **The droplet:** SFO3, 1 vCPU, 1 GB RAM plus 1 GB swap, 35 GB disk, Ubuntu 24.04, ufw open on 22, 80 and 443. The `.env` holds `POSTGRES_PASSWORD`, `DOMAIN`, `ACME_EMAIL` and `TAG`. Cloudflare Zero Trust Access is not enabled.
 - **Ask before any SSH.** Prefer the public API, such as `/api/runs`, for checking ingest health.
 - **After a deploy that adds space history:** run the `space:history` backfill once inside the server container. This was done on 2026-10-26 (1.01 M rows).
-- **Weekly volcano report:** refresh the mirror with `pnpm feeds:mirror` from the dev PC (puppeteer-core plus local Chrome). See D-002.
+- **Weekly volcano report:** a Windows scheduled task on the dev PC, `tectonic-desk feeds mirror`, runs `pnpm feeds:mirror` every 6 hours (puppeteer-core plus local Chrome; D-002, D-027). It runs the script as checked out in the repo but never touches the working tree: it commits the feed with git plumbing (`scripts/feeds-branch.js`) and pushes it to `feeds`, recreating the branch when it is missing. Registered with:
+
+  ```
+  schtasks /Create /TN "tectonic-desk feeds mirror" /SC HOURLY /MO 6 /TR "cmd /c cd /d F:\Sync\Xenomorph9\code\tectonic-desk && pnpm feeds:mirror >> %LOCALAPPDATA%\tectonic-desk-mirror.log 2>&1"
+  ```
+
+  On a Mac, a launchd agent with `StartInterval` 21600 does the same; on Linux, a cron line `0 */6 * * * cd <repo> && pnpm feeds:mirror`. Set `CHROME_PATH` where Chrome is not in its default place. While the machine is off, the site keeps the last week and the volcano tile says it is out of date.

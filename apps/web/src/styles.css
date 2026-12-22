@@ -328,6 +328,14 @@ a:focus-visible,
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A date the reader must see whole wraps instead of losing its end to an ellipsis. */
+.stat .s.whole {
+  white-space: normal;
+}
+.stat .s.stale {
+  color: var(--sev-yellow);
+  white-space: normal;
+}
 .major {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -1100,6 +1108,12 @@ tr.ev.sel td {
   width: 100%;
   height: auto;
   display: block;
+}
+/* The date of a reference snapshot under what it feeds (the GVP pull in the volcano table and panel). */
+.asof {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 6px 0 0;
 }
 .chart .cap {
   font-size: 12.5px;

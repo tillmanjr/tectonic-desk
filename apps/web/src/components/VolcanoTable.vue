@@ -3,6 +3,7 @@ import type { ApiVolcanoStatus, Volcano } from "@tectonic/shared";
 import { computed, ref, watch } from "vue";
 import RangeInputs from "./RangeInputs.vue";
 import TableFilterHead from "./TableFilterHead.vue";
+import { fmtDay } from "../lib/format.js";
 import { SELECT_VOLCANO, useInjected, VOLCANOES } from "../lib/keys.js";
 import {
   activeVolcanoColumns,
@@ -257,5 +258,8 @@ const ariaSort = (k: SortKey): "ascending" | "descending" | undefined =>
         </table>
       </div>
     </div>
+    <p v-if="store.pulledAt.value !== null" class="asof">
+      GVP data as of {{ fmtDay(store.pulledAt.value) }}
+    </p>
   </div>
 </template>

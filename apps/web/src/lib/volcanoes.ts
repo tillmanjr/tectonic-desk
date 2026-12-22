@@ -10,7 +10,7 @@ import {
 } from "@tectonic/shared";
 import { computed, ref, shallowRef, type ComputedRef, type Ref, type ShallowRef } from "vue";
 import { errorMessage, type ApiClient } from "./api.js";
-import type { DatePrecision } from "./format.js";
+import { fmtDayRange, type DatePrecision } from "./format.js";
 
 /**
  * The volcano page's state and vocabulary: GVP's catalogue classified for
@@ -267,8 +267,27 @@ export interface VolcanoSummary {
   geonetActive: number;
   continuingInView: number;
   changes7d: number;
-  /** Weekly-report "new activity" entries in the latest week; null when no report is held. */
+  /** Weekly-report "new activity" entries in the newest week held; null when no report is held. */
   newThisWeek: number | null;
+  /** The days the newest report held covers, e.g. "8–14 October 2026"; null when none is held. */
+  reportWeek: string | null;
+  /** The newest report held is older than a missed publication allows. */
+  reportStale: boolean;
+}
+
+const DAY_MS = 86_400_000;
+/** GVP publishes weekly; one day's grace past the next publication. */
+const REPORT_FRESH_DAYS = 8;
+
+/** The seven days a report covers, ending the day before its publication date (`week`). */
+export function reportWeekLabel(week: string): string {
+  const published = new Date(week).getTime();
+  return fmtDayRange(new Date(published - 7 * DAY_MS), new Date(published - DAY_MS));
+}
+
+/** True when the report published on `week` is more than 8 days old at `now`. */
+export function reportIsStale(week: string, now: Date): boolean {
+  return now.getTime() - new Date(week).getTime() > REPORT_FRESH_DAYS * DAY_MS;
 }
 
 export interface VolcanoStore {
@@ -398,6 +417,8 @@ export function createVolcanoStore(api: ApiClient, now: () => Date): VolcanoStor
       continuingInView,
       changes7d: changes.value.length,
       newThisWeek,
+      reportWeek: latestWeek === null ? null : reportWeekLabel(latestWeek),
+      reportStale: latestWeek !== null && reportIsStale(latestWeek, now()),
     };
   });
 

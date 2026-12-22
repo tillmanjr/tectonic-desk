@@ -540,7 +540,7 @@ export const VOLCANOES: Tour = {
     {
       id: "summary",
       title: "Summary",
-      body: "USGS volcanoes above Normal / Green, New Zealand volcanoes at GeoNet Volcanic Alert Level 1 or above, eruptions the GVP lists as continuing, new activity in the latest weekly report, and agency level or colour changes in the last 7 days.",
+      body: "USGS volcanoes above Normal / Green, New Zealand volcanoes at GeoNet Volcanic Alert Level 1 or above, eruptions the GVP lists as continuing, new activity in the newest weekly report this site holds, with the days it covers and a warning once it is more than 8 days old, and agency level or colour changes in the last 7 days.",
       targets: ["summary"],
     },
     {

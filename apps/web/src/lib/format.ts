@@ -172,6 +172,25 @@ export function fmtCoord(lat: number, lon: number): string {
   return `${Math.abs(lat).toFixed(3)}°${ns}, ${Math.abs(lon).toFixed(3)}°${ew}`;
 }
 
+const monthName = (d: Date): string =>
+  d.toLocaleString("en-US", { month: "long", timeZone: "UTC" });
+
+/** "17 October 2026": the UTC day of an instant. */
+export function fmtDay(iso: string): string {
+  const d = new Date(iso);
+  return `${String(d.getUTCDate())} ${monthName(d)} ${String(d.getUTCFullYear())}`;
+}
+
+/** "8–14 October 2026", "29 October – 4 November 2026": two UTC days, sharing what they can. */
+export function fmtDayRange(from: Date, to: Date): string {
+  const last = fmtDay(to.toISOString());
+  if (from.getUTCFullYear() !== to.getUTCFullYear())
+    return `${fmtDay(from.toISOString())} – ${last}`;
+  if (from.getUTCMonth() !== to.getUTCMonth())
+    return `${String(from.getUTCDate())} ${monthName(from)} – ${last}`;
+  return `${String(from.getUTCDate())}–${last}`;
+}
+
 export function fmtInt(n: number): string {
   return n.toLocaleString("en-US");
 }
