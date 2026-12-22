@@ -109,6 +109,7 @@ import {
 } from "../lib/volcanoes.js";
 import { hasVolcanoes, pageOf, pagePath, type Page } from "../router.js";
 import { vHint } from "../lib/hint.js";
+import { createSummaryFold, SUMMARY } from "../lib/summary-fold.js";
 
 const api = inject(API, null) ?? createApiClient((input, init) => fetch(input, init));
 const clock = inject(CLOCK, null) ?? createClock();
@@ -146,6 +147,11 @@ provide(SELECT, select);
 provide(SET_FILTER, setFilter);
 provide(SELECT_VOLCANO, selectVolcano);
 provide(SET_VOLCANO_FILTER, setVolcanoFilter);
+// The summary shows while a tour runs, so its steps find the tiles and cards.
+provide(
+  SUMMARY,
+  createSummaryFold(settings, clock, () => tour.active.value !== null),
+);
 
 const route = useRoute();
 const router = useRouter();
@@ -156,8 +162,13 @@ provide(ZONE, zone);
 const page = computed(() => pageOf(route.meta.page));
 /** The Field manual stands outside the four pages; `page` still names one for the stores. */
 const inManual = computed(() => route.meta.manual === true);
-/** The reader's card rows, in the stored form `pageShell` reads, for the skeleton. */
-const shellSettings = computed(() => JSON.stringify({ cardRows: settings.current.value.cardRows }));
+/** The reader's card rows and summary fold, in the stored form `pageShell` reads, for the skeleton. */
+const shellSettings = computed(() =>
+  JSON.stringify({
+    cardRows: settings.current.value.cardRows,
+    summaryHiddenAt: settings.current.value.summaryHiddenAt,
+  }),
+);
 
 /** Query keys that address the marks overlay; never part of a saved view. */
 const OVERLAY_KEYS = ["marks", "show"];

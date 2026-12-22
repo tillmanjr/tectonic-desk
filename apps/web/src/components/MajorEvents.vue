@@ -6,6 +6,7 @@ import CardGrid from "./CardGrid.vue";
 import { ago, fmtMag, fmtStamp, placeOf } from "../lib/format.js";
 import { CATALOG, CLOCK, SELECT, useInjected, ZONE } from "../lib/keys.js";
 import { sequenceOf, type Sequence } from "../lib/sequence.js";
+import { useIsNew } from "../lib/summary-fold.js";
 import { majorEvents, majorLabel, preferredMechanism } from "../lib/stats.js";
 
 interface Card {
@@ -22,6 +23,8 @@ const { events } = catalog;
 const clock = useInjected(CLOCK);
 const select = useInjected(SELECT);
 const zone = useInjected(ZONE);
+/** Arrived while the summary was hidden: outlined until the next hide. */
+const isNew = useIsNew();
 
 const minMag = computed(() => catalog.requireRegion().minMag);
 const cards = computed<Card[]>(() =>
@@ -60,6 +63,7 @@ const sevStyle = (alert: string | null): Record<string, string> | undefined =>
       :key="c.e.id"
       type="button"
       class="mcard"
+      :class="{ isnew: isNew(c.e.time) }"
       :style="sevStyle(c.e.alert)"
       @click="select(c.e.id)"
     >

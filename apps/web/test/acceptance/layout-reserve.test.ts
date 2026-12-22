@@ -72,6 +72,7 @@ describe("layout reserve", () => {
       "/active",
     );
     expect(shellBlocks(w)).toEqual([
+      "sumbar",
       "stats-earthquakes",
       "stats-volcanoes",
       "cards-earthquakes",

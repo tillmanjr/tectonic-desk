@@ -4,6 +4,7 @@ import CardGrid from "./CardGrid.vue";
 import { ago, fmtStamp } from "../lib/format.js";
 import { CLOCK, SPACE, useInjected, ZONE } from "../lib/keys.js";
 import { alertKind, alertTitle, type AlertKind } from "../lib/space-format.js";
+import { useIsNew } from "../lib/summary-fold.js";
 
 /**
  * SWPC's alerts, warnings, watches and summaries in the window as a row of cards, newest on the
@@ -14,6 +15,8 @@ const store = useInjected(SPACE);
 const clock = useInjected(CLOCK);
 const zone = useInjected(ZONE);
 const open = ref<string | null>(null);
+/** Issued while the summary was hidden: outlined until the next hide. */
+const isNew = useIsNew();
 
 /** The card's left edge: red for an alert, orange for a warning, yellow for a watch, green for a summary. */
 const KIND_COLOUR: Record<AlertKind, string> = {
@@ -59,7 +62,7 @@ function toggle(key: string): void {
       :key="c.key"
       type="button"
       class="mcard alert"
-      :class="{ open: open === c.key }"
+      :class="{ open: open === c.key, isnew: isNew(c.issued) }"
       :style="{ '--sevc': KIND_COLOUR[c.kind] }"
       :aria-expanded="open === c.key"
       @click="toggle(c.key)"

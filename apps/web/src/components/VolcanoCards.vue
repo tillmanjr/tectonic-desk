@@ -2,6 +2,7 @@
 import CardGrid from "./CardGrid.vue";
 import { ago, dateIn, fmtStamp } from "../lib/format.js";
 import { CLOCK, SELECT_VOLCANO, useInjected, VOLCANOES, ZONE } from "../lib/keys.js";
+import { useIsNew } from "../lib/summary-fold.js";
 import { aviationColor, bulletinName, isElevated, statusLabel } from "../lib/volcanoes.js";
 
 /** Rows of cards before the "more" control; null shows them all. */
@@ -10,6 +11,8 @@ const store = useInjected(VOLCANOES);
 const clock = useInjected(CLOCK);
 const zone = useInjected(ZONE);
 const selectVolcano = useInjected(SELECT_VOLCANO);
+/** Changed while the summary was hidden: outlined until the next hide. */
+const isNew = useIsNew();
 </script>
 
 <template>
@@ -32,6 +35,7 @@ const selectVolcano = useInjected(SELECT_VOLCANO);
       :key="`${a.status.source}:${a.status.key}`"
       type="button"
       class="mcard vcard"
+      :class="{ isnew: isNew(a.status.levelSince) }"
       :style="{ '--sevc': aviationColor(a.status.color) }"
       :disabled="a.volcano === null"
       @click="a.volcano !== null && selectVolcano(a.volcano.number)"

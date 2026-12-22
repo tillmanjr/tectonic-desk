@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SummaryBar from "./SummaryBar.vue";
 import type { SunKey } from "@tectonic/shared";
 import { computed, ref } from "vue";
 import SpaceAlerts from "./SpaceAlerts.vue";
@@ -12,6 +13,7 @@ import SunOverlay from "./SunOverlay.vue";
 import SunStrip from "./SunStrip.vue";
 import { SETTINGS, SPACE, useInjected } from "../lib/keys.js";
 import { isLongRange } from "../lib/space.js";
+import { SUMMARY, useSpaceSummary } from "../lib/summary-fold.js";
 
 /**
  * The Space page: window controls, six tiles, the Sun strip, the alert cards, the series stack
@@ -20,6 +22,8 @@ import { isLongRange } from "../lib/space.js";
  */
 const store = useInjected(SPACE);
 const settings = useInjected(SETTINGS);
+const fold = useInjected(SUMMARY);
+const summary = useSpaceSummary();
 /** The flare the rail is pointing at, lit in the X-ray row. */
 const highlight = ref<string | null>(null);
 /** The Sun frame open in the overlay. */
@@ -37,12 +41,13 @@ const long = computed(() => {
     <button type="button" @click="store.load()">Retry</button>
   </div>
   <SpaceRefine />
-  <SpaceTiles />
+  <SummaryBar :line="summary.line.value" :arrivals="summary.arrivals.value" />
+  <SpaceTiles v-if="!fold.hidden.value" />
   <SunStrip @open="sunOpen = $event" />
   <p v-if="long" class="note longnote" data-tour="space.longnote">
     Flares, alerts and the minute-scale rows need a window of 93 days or less.
   </p>
-  <SpaceAlerts v-else :rows="settings.current.value.cardRows.alone" />
+  <SpaceAlerts v-else-if="!fold.hidden.value" :rows="settings.current.value.cardRows.alone" />
   <section class="spacegrid">
     <SpaceStack :highlight="highlight" />
     <div class="spacerail">
