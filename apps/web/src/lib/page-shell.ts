@@ -19,7 +19,8 @@ export function shellScript(): string {
  * in the real classes so the stylesheet sizes them at every breakpoint, each `aria-hidden` and
  * empty of controls. An empty string for a page without one (Space, the field manual).
  *
- * `stored` is the raw `tectonic.settings` JSON, read for the card rows. `framed` wraps the blocks
+ * `stored` is the raw `tectonic.settings` JSON, read for the card rows and whether the summary
+ * is hidden. `framed` wraps the blocks
  * in the page frame (top bar with the title, footer) for `index.html`, which paints it before the
  * bundle runs.
  *
@@ -46,8 +47,15 @@ export function pageShell(path: string, stored: string | null, framed = false): 
   // The same bounds and defaults as Settings' card rows.
   let alone = 3;
   let combined = 1;
+  // The summary fold: hidden, the tiles and card rows give way to the one line.
+  let folded = false;
   try {
     const root: unknown = JSON.parse(stored ?? "null");
+    folded =
+      typeof root === "object" &&
+      root !== null &&
+      "summaryHiddenAt" in root &&
+      typeof root.summaryHiddenAt === "string";
     const rows: unknown =
       typeof root === "object" && root !== null && "cardRows" in root ? root.cardRows : null;
     const ok = (v: unknown): v is number =>
@@ -91,15 +99,21 @@ export function pageShell(path: string, stored: string | null, framed = false): 
       `${labelled ? label : ""}<section class="grid2 ph ${ds}"><div class="panel"></div><div class="panel"></div></section>`,
     );
 
+  const sumbar = `<div class="sumbar ph" data-shell="sumbar" aria-hidden="true"><span class="sumbtn">&nbsp;</span></div>`;
   let blocks = "";
   if (page === "earthquakes" || page === "volcanoes") {
-    blocks = stats(page) + cards(page, alone) + refine(page) + map() + analysis(page, false);
+    const summary = folded ? "" : stats(page) + cards(page, alone);
+    blocks = sumbar + summary + refine(page) + map() + analysis(page, false);
   } else if (page === "active") {
+    const summary = folded
+      ? ""
+      : stats("earthquakes") +
+        stats("volcanoes") +
+        cards("earthquakes", combined) +
+        cards("volcanoes", combined);
     blocks =
-      stats("earthquakes") +
-      stats("volcanoes") +
-      cards("earthquakes", combined) +
-      cards("volcanoes", combined) +
+      sumbar +
+      summary +
       refine("earthquakes") +
       refine("volcanoes") +
       map() +

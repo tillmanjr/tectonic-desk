@@ -18,6 +18,7 @@ const host = (html: string): HTMLElement => {
 describe("page shell", () => {
   it("P1: lists each page's blocks in the order the page renders them", () => {
     expect(blocksOf(pageShell("/earthquakes", null))).toEqual([
+      "sumbar",
       "stats-earthquakes",
       "cards-earthquakes",
       "refine-earthquakes",
@@ -25,6 +26,7 @@ describe("page shell", () => {
       "analysis-earthquakes",
     ]);
     expect(blocksOf(pageShell("/volcanoes/wc", null))).toEqual([
+      "sumbar",
       "stats-volcanoes",
       "cards-volcanoes",
       "refine-volcanoes",
@@ -32,6 +34,7 @@ describe("page shell", () => {
       "analysis-volcanoes",
     ]);
     const active = [
+      "sumbar",
       "stats-earthquakes",
       "stats-volcanoes",
       "cards-earthquakes",
@@ -48,7 +51,24 @@ describe("page shell", () => {
     expect(blocksOf(pageShell("/a/b/c", null))).toEqual(active);
     expect(blocksOf(pageShell("/wc/extra", null))).toEqual(active);
     // A bare region opens the earthquakes page.
-    expect(blocksOf(pageShell("/wc", null))[0]).toBe("stats-earthquakes");
+    expect(blocksOf(pageShell("/wc", null))[1]).toBe("stats-earthquakes");
+  });
+
+  it("F5: with the summary hidden, only its switch is reserved above the refine bars", () => {
+    const hidden = JSON.stringify({ summaryHiddenAt: "2026-12-22T00:00:00.000Z" });
+    expect(blocksOf(pageShell("/earthquakes", hidden)).slice(0, 2)).toEqual([
+      "sumbar",
+      "refine-earthquakes",
+    ]);
+    expect(blocksOf(pageShell("/active", hidden)).slice(0, 3)).toEqual([
+      "sumbar",
+      "refine-earthquakes",
+      "refine-volcanoes",
+    ]);
+    // shown (null) or unreadable, the summary is reserved
+    expect(blocksOf(pageShell("/volcanoes", JSON.stringify({ summaryHiddenAt: null })))[1]).toBe(
+      "stats-volcanoes",
+    );
   });
 
   it("P5: reserves the stored card rows, else the defaults (3 alone, 1 combined)", () => {
@@ -86,7 +106,7 @@ describe("page shell", () => {
     expect(framed.querySelector(".wrap .topbar h1")?.textContent).toContain("Tectonic Desk");
     expect(framed.querySelectorAll("[data-shell]")).toHaveLength(0);
     const page = host(pageShell("/earthquakes", null, true));
-    expect(page.querySelectorAll(".wrap > [data-shell]")).toHaveLength(5);
+    expect(page.querySelectorAll(".wrap > [data-shell]")).toHaveLength(6);
     expect(page.querySelector(".wrap > footer.foot")).not.toBeNull();
   });
 
