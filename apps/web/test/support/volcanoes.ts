@@ -210,7 +210,9 @@ export const eruptionFile: GeoFile<Eruption> = {
 };
 
 export function status(over: Partial<ApiVolcanoStatus> = {}): ApiVolcanoStatus {
+  const observedAt = over.observedAt ?? "2026-10-12T20:00:00.000Z";
   return {
+    levelSince: observedAt,
     id: 1,
     source: "usgs",
     key: "332010",

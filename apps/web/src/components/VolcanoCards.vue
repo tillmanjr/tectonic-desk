@@ -49,8 +49,8 @@ const selectVolcano = useInjected(SELECT_VOLCANO);
         <span class="lines">
           <span class="m">
             {{ isElevated(a.status) ? "at this level since" : "changed" }}
-            {{ fmtStamp(a.status.observedAt, zone) }} ·
-            {{ ago(a.status.observedAt, clock.now.value) }} ago
+            {{ fmtStamp(a.status.levelSince, zone) }} ·
+            {{ ago(a.status.levelSince, clock.now.value) }} ago
           </span>
           <span v-if="a.status.synopsis !== null" class="m">{{ a.status.synopsis }}</span>
         </span>

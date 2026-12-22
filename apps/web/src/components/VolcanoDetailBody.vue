@@ -135,7 +135,11 @@ const gvpUrl = (number: number): string =>
             <li v-for="s in detail.statuses" :key="s.id">
               <span class="dot" :style="{ background: aviationColor(s.color) }"></span>
               <span>
-                <b>{{ statusLabel(s) }}</b> since {{ fmtStamp(s.observedAt, zone) }}
+                <b>{{ statusLabel(s) }}</b>
+                <template v-if="s.levelSince === s.observedAt">
+                  since {{ fmtStamp(s.observedAt, zone) }}</template
+                >
+                <template v-else>, notice seen {{ fmtStamp(s.observedAt, zone) }}</template>
                 <template v-if="s.synopsis !== null"> · {{ s.synopsis }}</template>
                 <a v-if="s.url !== null" :href="s.url" target="_blank" rel="noopener"> notice</a>
               </span>

@@ -189,6 +189,11 @@ export interface VolcanoStatus {
 
 export interface StoredVolcanoStatus extends VolcanoStatus {
   id: number;
+  /**
+   * When this row's unbroken run at its level and colour began: the observedAt of the run's
+   * first row. Equal to observedAt for a row that changed the level; earlier for a reissued notice.
+   */
+  levelSince: Date;
 }
 
 /** One entry of the GVP/USGS Weekly Volcanic Activity Report. */
